@@ -738,9 +738,82 @@ class _MainShellState extends State<MainShell> {
   }
 
   // ==========================================
-  // VUE 2 : STOCKS & FORMAT PHARE 4 YARDS
+  // VUE 2 : STOCKS (onglet segmenté)
   // ==========================================
+  int _stocksOnglet = 0; // 0 = Pièces Finies, 1 = Matières Premières
+
   Widget _buildStocksView() {
+    return Column(
+      children: [
+        // Sélecteur d'onglet segmenté
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _stocksOnglet = 0),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: _stocksOnglet == 0 ? Colors.white : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: _stocksOnglet == 0 ? [const BoxShadow(color: Colors.black12, blurRadius: 4)] : null,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.style, size: 14, color: _stocksOnglet == 0 ? AppColors.secondary : AppColors.onSurfaceVariant),
+                          const SizedBox(width: 5),
+                          Text('Pièces Finies', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _stocksOnglet == 0 ? AppColors.secondary : AppColors.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _stocksOnglet = 1),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: _stocksOnglet == 1 ? Colors.white : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: _stocksOnglet == 1 ? [const BoxShadow(color: Colors.black12, blurRadius: 4)] : null,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.inventory_2_outlined, size: 14, color: _stocksOnglet == 1 ? AppColors.secondary : AppColors.onSurfaceVariant),
+                          const SizedBox(width: 5),
+                          Text('Matières Premières', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _stocksOnglet == 1 ? AppColors.secondary : AppColors.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Expanded(
+          child: _stocksOnglet == 0 ? _buildPiecesFiniesView() : _buildMatieresPremieresView(),
+        ),
+      ],
+    );
+  }
+
+  // --- Sous-vue : Pièces Finies ---
+  Widget _buildPiecesFiniesView() {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
@@ -928,6 +1001,134 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  // --- Sous-vue : Matières Premières ---
+  Widget _buildMatieresPremieresView() {
+    return StatefulBuilder(
+      builder: (context, setMPState) {
+        return ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3))],
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.inventory_2_outlined, color: AppColors.secondaryFixedDim, size: 16),
+                      SizedBox(width: 6),
+                      Text('MATIÈRES PREMIÈRES · ATELIER BASSAM', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primaryFixedDim, letterSpacing: 0.6)),
+                    ],
+                  ),
+                  SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('5 matières', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
+                          Text('Coton · Cire · Pigments · Soude · Sel', style: TextStyle(fontSize: 10, color: AppColors.primaryFixedDim)),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text('2 alertes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.secondaryFixed)),
+                          Text('RUPTURE PROCHE', style: TextStyle(fontSize: 9, color: Colors.white70)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            const Text('INVENTAIRE EN TEMPS RÉEL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6)),
+            const SizedBox(height: 10),
+            _buildMatiereTile(setMPState: setMPState, stateKey: 'coton', icone: Icons.texture, couleur: AppColors.primary, titre: 'Coton Brut Uniwax', unite: 'yards', seuil: 50, description: 'Rouleau 50 yards · Fournisseur Adjamé', alerteMsg: 'Seuil critique : commander immédiatement'),
+            const SizedBox(height: 10),
+            _buildMatiereTile(setMPState: setMPState, stateKey: 'cire', icone: Icons.water_drop, couleur: AppColors.secondary, titre: "Cire d'Abeille Naturelle", unite: 'kg', seuil: 8, description: 'Bloc 1 kg · Cirage à chaud batik', alerteMsg: 'Recompléter avant la semaine prochaine'),
+            const SizedBox(height: 10),
+            _buildMatiereTile(setMPState: setMPState, stateKey: 'indigo', icone: Icons.palette_outlined, couleur: AppColors.tertiary, titre: 'Pigments Indigo Naturel', unite: 'flacons', seuil: 5, description: 'Flacon 500ml · Teinture végétale', alerteMsg: 'Stock correct pour 2 cuves actives'),
+            const SizedBox(height: 10),
+            _buildMatiereTile(setMPState: setMPState, stateKey: 'soude', icone: Icons.science_outlined, couleur: AppColors.emeraldSuccess, titre: 'Soude Caustique (fixateur)', unite: 'kg', seuil: 3, description: 'Sac 1 kg · Fixation couleurs cuves', alerteMsg: 'Niveau optimal'),
+            const SizedBox(height: 10),
+            _buildMatiereTile(setMPState: setMPState, stateKey: 'sel', icone: Icons.grain, couleur: AppColors.tertiaryFixedDim, titre: 'Sel Marin Grossier', unite: 'kg', seuil: 10, description: 'Sac 5 kg · Mordançage cuves indigo', alerteMsg: 'Surveiller'),
+            const SizedBox(height: 20),
+          ],
+        );
+      },
+    );
+  }
+
+  final Map<String, int> _matieres = {'coton': 12, 'cire': 4, 'indigo': 3, 'soude': 7, 'sel': 8};
+
+  Widget _buildMatiereTile({required StateSetter setMPState, required String stateKey, required IconData icone, required Color couleur, required String titre, required String unite, required int seuil, required String description, required String alerteMsg}) {
+    final int quantite = _matieres[stateKey]!;
+    final bool enAlerte = quantite <= (seuil * 0.4).round();
+    final bool enSurveillance = !enAlerte && quantite < seuil;
+    final Color sc = enAlerte ? AppColors.error : enSurveillance ? AppColors.secondary : AppColors.emeraldSuccess;
+    final String sl = enAlerte ? 'CRITIQUE' : enSurveillance ? 'SURVEILLER' : 'OK';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border(left: BorderSide(color: sc, width: 4)),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(width: 40, height: 40, decoration: BoxDecoration(color: couleur.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)), child: Icon(icone, color: couleur, size: 20)),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(titre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary)),
+                Text(description, style: const TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant)),
+              ])),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: sc.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)), child: Text(sl, style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: sc))),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: (quantite / (seuil * 2)).clamp(0.0, 1.0), minHeight: 6, backgroundColor: Colors.grey.shade200, valueColor: AlwaysStoppedAnimation<Color>(sc))),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(children: [
+                _buildQteBtn(Icons.remove, () { if (_matieres[stateKey]! > 0) { setMPState(() => _matieres[stateKey] = _matieres[stateKey]! - 1); setState(() {}); } }, sc),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('$quantite $unite', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.primary))),
+                _buildQteBtn(Icons.add, () { setMPState(() => _matieres[stateKey] = _matieres[stateKey]! + 1); setState(() {}); }, sc),
+              ]),
+              Text('Seuil : $seuil $unite', style: const TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(alerteMsg, style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: sc)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQteBtn(IconData icone, VoidCallback onTap, Color couleur) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 32, height: 32,
+        decoration: BoxDecoration(color: couleur.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8), border: Border.all(color: couleur.withValues(alpha: 0.3))),
+        child: Icon(icone, size: 16, color: couleur),
+      ),
+    );
+  }
+
   Widget _buildFilterPill(String title) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -1044,6 +1245,34 @@ class _MainShellState extends State<MainShell> {
         _buildCuveCard('Cuve #1 · Indigo Végétal Naturel', 85, 32, AppColors.primary, 'Fermentation active'),
         _buildCuveCard('Cuve #2 · Ocre Latérite & Acacia', 42, 28, AppColors.secondary, 'Bain à recompléter'),
         _buildCuveCard('Cuve #3 · Vert Savane & Écorces', 92, 30, AppColors.emeraldSuccess, 'Prête pour immersion'),
+
+        const SizedBox(height: 20),
+
+        // POINTAGE ARTISANS
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.people, color: AppColors.secondary, size: 18),
+                SizedBox(width: 6),
+                Text('Pointage Artisans', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              ],
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: AppColors.emeraldSuccess.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+              child: const Text('4 / 5 présents', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.emeraldSuccess)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _buildArtisanTile('Kouamé Brou', 'Chef Teinturier', '07:45', true, 'Cuves #1 & #3'),
+        _buildArtisanTile('Awa Diallo', 'Tisserande', '08:02', true, 'Cirage motifs'),
+        _buildArtisanTile('Yao Kouassi', 'Artisan Cire', '07:58', true, 'Préparation cire'),
+        _buildArtisanTile('Fatou Koné', 'Finition & Pliage', '08:15', true, 'Pièces finies'),
+        _buildArtisanTile('Amara Diaby', 'Assistant', '--:--', false, 'Absent aujourd\'hui'),
+        const SizedBox(height: 20),
       ],
     );
   }
@@ -1160,6 +1389,52 @@ class _MainShellState extends State<MainShell> {
               backgroundColor: Colors.grey.shade200,
               valueColor: AlwaysStoppedAnimation<Color>(couleur),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildArtisanTile(String nom, String role, String heure, bool present, String tache) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: present ? AppColors.emeraldSuccess.withValues(alpha: 0.3) : Colors.grey.shade200),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: present ? AppColors.primary : AppColors.surfaceContainerHigh,
+            child: Text(nom.substring(0, 2).toUpperCase(), style: TextStyle(color: present ? Colors.white : AppColors.onSurfaceVariant, fontWeight: FontWeight.bold, fontSize: 11)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(nom, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary)),
+                Text('$role · $tache', style: const TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant)),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: present ? AppColors.emeraldSuccess.withValues(alpha: 0.1) : AppColors.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(present ? '● Présent' : '● Absent', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: present ? AppColors.emeraldSuccess : AppColors.error)),
+              ),
+              const SizedBox(height: 4),
+              Text(present ? '⏰ $heure' : heure, style: const TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant)),
+            ],
           ),
         ],
       ),
