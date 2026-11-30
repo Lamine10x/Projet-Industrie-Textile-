@@ -8,6 +8,9 @@ import 'paiement_mobile_sheet.dart';
 import '../widgets/jcoco_visuels.dart';
 import '../services/rappels_service.dart';
 import 'ateliers_clients.dart';
+import '../data/depot_atelier.dart';
+import '../services/compte_service.dart';
+import '../services/biometrie_service.dart';
 
 class MainShell extends StatefulWidget {
   /// Nom complet du gérant connecté (sert aux initiales de la bannière profil).
@@ -21,7 +24,11 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  final AppState _state = AppState();
+  final AppState _state = AppState.instance;
+
+  void _surChangement() {
+    if (mounted) setState(() {});
+  }
 
   String get _nomGerant => widget.nomGerant.trim().isEmpty ? 'Gérant' : widget.nomGerant.trim();
   String get _initiales => initialesDe(widget.nomGerant);
@@ -29,9 +36,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
-    _state.addListener(() {
-      if (mounted) setState(() {});
-    });
+    _state.addListener(_surChangement);
     // Programme les rappels des ateliers clients déjà enregistrés.
     for (final r in _state.reservations) {
       RappelsService.programmer(r);
@@ -92,6 +97,102 @@ class _MainShellState extends State<MainShell> {
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _state.removeListener(_surChangement);
+    super.dispose();
+  }
+
+  final CompteService _compte = CompteService();
+
+  /// Changement du code PIN depuis le profil (l'ancien PIN est demandé).
+  Future<void> _changerPin() async {
+    final ancien = TextEditingController();
+    final nouveau = TextEditingController();
+    final confirmation = TextEditingController();
+    String? erreur;
+    InputDecoration deco(String l) => InputDecoration(labelText: l, counterText: '');
+    TextField champ(TextEditingController c, String l, {bool focus = false}) => TextField(
+          controller: c,
+          autofocus: focus,
+          obscureText: true,
+          obscuringCharacter: '●',
+          maxLength: 4,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 8),
+          decoration: deco(l),
+        );
+    await showDialog(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setD) => AlertDialog(
+          title: const Text('Changer le code PIN', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.primary)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              champ(ancien, 'PIN actuel', focus: true),
+              const SizedBox(height: 10),
+              champ(nouveau, 'Nouveau PIN'),
+              const SizedBox(height: 10),
+              champ(confirmation, 'Confirmation'),
+              if (erreur != null) ...[
+                const SizedBox(height: 8),
+                Text(erreur!, style: const TextStyle(color: AppColors.error, fontSize: 12, fontWeight: FontWeight.w600)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.secondary, foregroundColor: Colors.white),
+              onPressed: () async {
+                if (!RegExp(r'^\d{4}$').hasMatch(nouveau.text) || nouveau.text != confirmation.text) {
+                  setD(() => erreur = 'Les deux nouveaux codes (4 chiffres) doivent être identiques.');
+                  return;
+                }
+                final r = await _compte.verifierPin(ancien.text);
+                if (!r.succes) {
+                  setD(() => erreur = r.estBloque
+                      ? 'Trop d’essais. Réessayez dans ${r.bloqueEncore!.inSeconds} s.'
+                      : 'PIN actuel incorrect · ${r.essaisRestants} essai(s) restant(s).');
+                  return;
+                }
+                await _compte.reinitialiser(nouveauPin: nouveau.text);
+                if (d.mounted) Navigator.pop(d);
+                if (mounted) afficherNotification(context, 'Nouveau code PIN enregistré');
+              },
+              child: const Text('Enregistrer'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Nombre de yards vendus (d'après la longueur des pièces : « 4 yards »…).
+  int _yardsVendus(Iterable<Vente> ventes) {
+    var total = 0;
+    for (final v in ventes) {
+      for (final l in v.lignes) {
+        final piece = _state.pieces.where((p) => p.id == l.pieceId);
+        final yards = piece.isEmpty ? 0 : int.tryParse(piece.first.longueur.split(' ').first) ?? 0;
+        total += yards * l.quantite;
+      }
+    }
+    return total;
+  }
+
+  String _fcfa(int v) {
+    final s = v.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(' ');
+      b.write(s[i]);
+    }
+    return b.toString();
   }
 
   String _getTabTitle(int index) {
@@ -1688,12 +1789,20 @@ class _MainShellState extends State<MainShell> {
                       Text('RECETTE DU JOUR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white70)),
                     ],
                   ),
-                  Text('+14% vs hier', style: TextStyle(color: Color(0xFF6EE7B7), fontSize: 10, fontWeight: FontWeight.bold)),
+                  Text('Aujourd’hui', style: TextStyle(color: Color(0xFF6EE7B7), fontSize: 10, fontWeight: FontWeight.bold)),
                 ],
               ),
               const SizedBox(height: 10),
-              const Text('485 000 FCFA', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white)),
-              const Text('7 transactions enregistrées au terminal atelier', style: TextStyle(fontSize: 10, color: AppColors.primaryFixedDim)),
+              PulsationSurChangement(
+                declencheur: _state.recetteDuJour,
+                child: Text('${_fcfa(_state.recetteDuJour)} FCFA', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white)),
+              ),
+              Text(
+                _state.ventesDuJour.isEmpty
+                    ? 'Aucune vente enregistrée aujourd’hui'
+                    : '${_state.ventesDuJour.length} vente${_state.ventesDuJour.length > 1 ? 's' : ''} enregistrée${_state.ventesDuJour.length > 1 ? 's' : ''} sur ce téléphone',
+                style: const TextStyle(fontSize: 10, color: AppColors.primaryFixedDim),
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -1704,12 +1813,12 @@ class _MainShellState extends State<MainShell> {
                         color: Colors.white.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Column(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Grossistes', style: TextStyle(fontSize: 10, color: AppColors.secondaryFixed)),
-                          Text('8 pièces', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
-                          Text('32 yards métrés', style: TextStyle(fontSize: 9, color: Colors.white70)),
+                          const Text('Grossistes', style: TextStyle(fontSize: 10, color: AppColors.secondaryFixed)),
+                          Text('${_state.piecesGrosDuJour} pièce${_state.piecesGrosDuJour > 1 ? 's' : ''}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
+                          Text('${_yardsVendus(_state.ventesDuJour.where((v) => v.regime == 'gros'))} yards', style: const TextStyle(fontSize: 9, color: Colors.white70)),
                         ],
                       ),
                     ),
@@ -1722,12 +1831,12 @@ class _MainShellState extends State<MainShell> {
                         color: Colors.white.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Column(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Détail Boutique', style: TextStyle(fontSize: 10, color: AppColors.tertiaryFixedDim)),
-                          Text('11 pièces', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
-                          Text('44 yards vendus', style: TextStyle(fontSize: 9, color: Colors.white70)),
+                          const Text('Détail Boutique', style: TextStyle(fontSize: 10, color: AppColors.tertiaryFixedDim)),
+                          Text('${_state.piecesDetailDuJour} pièce${_state.piecesDetailDuJour > 1 ? 's' : ''}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
+                          Text('${_yardsVendus(_state.ventesDuJour.where((v) => v.regime != 'gros'))} yards vendus', style: const TextStyle(fontSize: 9, color: Colors.white70)),
                         ],
                       ),
                     ),
@@ -2058,6 +2167,7 @@ class _MainShellState extends State<MainShell> {
                           if (!recu) return; // paiement annulé : on reste sur le règlement
                         }
                         if (ctx.mounted) Navigator.pop(ctx);
+                        _state.enregistrerVente(mode: modePaiement, telephoneClient: telClient);
                         _state.viderPanier();
                         _showTicketCaisse(panierSnapshot, totalSnapshot, modePaiement, telClient: telClient);
                       },
@@ -2387,7 +2497,40 @@ class _MainShellState extends State<MainShell> {
                 trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
                 onTap: () {
                   Navigator.pop(ctx);
-                  afficherNotification(context, 'Modification du PIN...');
+                  _changerPin();
+                },
+              ),
+              FutureBuilder<List<Object?>>(
+                future: Future.wait([BiometrieService.disponible(), _compte.infos()]),
+                builder: (c, snap) {
+                  final dispo = snap.data?[0] == true;
+                  final infos = snap.data?[1] as InfosCompte?;
+                  return StatefulBuilder(
+                    builder: (c2, setT) {
+                      var actif = infos?.biometrieActivee ?? false;
+                      return SwitchListTile.adaptive(
+                        secondary: Container(
+                          width: 36, height: 36,
+                          decoration: BoxDecoration(color: AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(10)),
+                          child: const Icon(Icons.fingerprint, color: AppColors.primary, size: 20),
+                        ),
+                        title: const Text('Connexion par empreinte', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        subtitle: Text(dispo ? 'Ouvrir l’atelier d’un simple geste' : 'Aucune empreinte configurée sur ce téléphone',
+                            style: const TextStyle(fontSize: 11)),
+                        value: actif,
+                        activeThumbColor: AppColors.secondary,
+                        onChanged: !dispo || infos == null
+                            ? null
+                            : (v) async {
+                                if (v && !await BiometrieService.authentifier(raison: 'Confirmez votre empreinte pour l’activer')) return;
+                                await _compte.definirBiometrie(v);
+                                setT(() => actif = v);
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (mounted) afficherNotification(context, v ? 'Connexion par empreinte activée' : 'Connexion par empreinte désactivée');
+                              },
+                      );
+                    },
+                  );
                 },
               ),
               ListTile(

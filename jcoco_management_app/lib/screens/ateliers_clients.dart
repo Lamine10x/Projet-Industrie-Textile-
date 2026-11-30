@@ -805,7 +805,7 @@ class _FicheReservationState extends State<_FicheReservation> {
   ReservationAtelier get r => widget.r;
   AppState get s => widget.s;
 
-  void _maj() => s.majReservation();
+  void _maj() => s.majReservation(r);
 
   @override
   Widget build(BuildContext context) {

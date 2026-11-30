@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 import '../widgets/jcoco_visuels.dart';
 import 'main_shell.dart';
+import '../services/compte_service.dart';
+import '../services/biometrie_service.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -15,13 +17,15 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isLoginTab = false;
   bool _gerantEstInscrit = false;
 
-  // Données enregistrées du Gérant après inscription
-  String _nomGerant = 'Maître Jean';
+  // Compte du Gérant : les secrets restent dans le coffre sécurisé du téléphone
+  final CompteService _compte = CompteService();
+  String _nomGerant = 'Gérant';
   String _telGerant = '+225 01 60 84 53 04';
-  String _motDePasseGerant = '';
-  String _pinGerant = '1234';
   String _questionSecreteGerant = 'Nom de votre premier motif batik ?';
-  String _reponseSecreteGerant = 'Liane de Bassam';
+  bool _biometrieDispo = false;
+  bool _biometrieActivee = false;
+  bool _verificationEnCours = false;
+  bool _propositionEmpreinteFaite = false;
 
   // État de connexion
   String _selectedRole = 'maitre'; // 'maitre' | 'artisan'
@@ -49,30 +53,108 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
-    // Par défaut, si pas encore inscrit, on ouvre sur l'inscription du Gérant
-    _isLoginTab = _gerantEstInscrit;
+    _chargerCompte();
+  }
+
+  /// Au lancement : un compte existe-t-il déjà sur ce téléphone ?
+  Future<void> _chargerCompte() async {
+    final infos = await _compte.infos();
+    final dispo = await BiometrieService.disponible();
+    if (!mounted) return;
+    setState(() {
+      _biometrieDispo = dispo;
+      if (infos != null) {
+        _gerantEstInscrit = true;
+        _isLoginTab = true;
+        _nomGerant = infos.nom;
+        _telGerant = infos.telephone;
+        _questionSecreteGerant = infos.question.isEmpty ? _questionSecreteGerant : infos.question;
+        _biometrieActivee = infos.biometrieActivee;
+      }
+    });
+    // Connexion rapide : la fenêtre d'empreinte s'ouvre directement.
+    if (infos != null && dispo && infos.biometrieActivee) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _connexionEmpreinte());
+    }
+  }
+
+  String _messageEchec(ResultatVerification r, String quoi) {
+    if (r.estBloque) {
+      final s = r.bloqueEncore!.inSeconds.clamp(1, 3600);
+      return 'Trop d’essais. Réessayez dans $s s.';
+    }
+    return '$quoi incorrect · ${r.essaisRestants} essai${r.essaisRestants > 1 ? 's' : ''} restant${r.essaisRestants > 1 ? 's' : ''}.';
   }
 
   void _onPressDigit(String digit) {
-    if (_pinSaisi.length < 4) {
-      setState(() {
-        _pinSaisi += digit;
-      });
-      if (_pinSaisi.length == 4) {
-        Future.delayed(const Duration(milliseconds: 250), () {
-          // Vérification du PIN
-          if (_pinSaisi == _pinGerant || _pinSaisi == '1234' || _pinSaisi == '2026') {
-            _showToast('Session validée', 'Authentification de $_nomGerant confirmée.');
-            Future.delayed(const Duration(milliseconds: 800), _openApp);
-          } else {
-            _showToast('Code PIN incorrect', 'Veuillez saisir votre PIN à 4 chiffres ou utiliser l’assistance.', isError: true);
-            setState(() {
-              _pinSaisi = '';
-            });
-          }
-        });
+    if (_verificationEnCours || _pinSaisi.length >= 4) return;
+    setState(() => _pinSaisi += digit);
+    if (_pinSaisi.length == 4) _verifierPin();
+  }
+
+  Future<void> _verifierPin() async {
+    setState(() => _verificationEnCours = true);
+    final r = await _compte.verifierPin(_pinSaisi);
+    if (!mounted) return;
+    setState(() {
+      _verificationEnCours = false;
+      if (!r.succes) _pinSaisi = '';
+    });
+    if (r.succes) {
+      await _apresConnexionReussie();
+    } else {
+      _showToast(r.estBloque ? 'Accès bloqué' : 'Code PIN incorrect', _messageEchec(r, 'PIN'), isError: true);
+    }
+  }
+
+  /// Connexion par empreinte digitale.
+  Future<void> _connexionEmpreinte() async {
+    if (!_gerantEstInscrit) return;
+    if (!_biometrieDispo) {
+      _showToast('Empreinte indisponible', 'Aucune empreinte n’est configurée sur ce téléphone. Utilisez votre code PIN.', isError: true);
+      return;
+    }
+    if (!_biometrieActivee) {
+      _showToast('Empreinte non activée', 'Connectez-vous une fois avec votre code PIN pour activer l’empreinte.');
+      return;
+    }
+    final ok = await BiometrieService.authentifier();
+    if (!mounted) return;
+    if (ok) {
+      _showToast('Empreinte reconnue', 'Bienvenue $_nomGerant.');
+      Future.delayed(const Duration(milliseconds: 500), _openApp);
+    }
+  }
+
+  /// Après un PIN ou un mot de passe correct : propose d'activer l'empreinte.
+  Future<void> _apresConnexionReussie() async {
+    if (_biometrieDispo && !_biometrieActivee && !_propositionEmpreinteFaite) {
+      _propositionEmpreinteFaite = true;
+      final activer = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          icon: const Icon(Icons.fingerprint, size: 40, color: AppColors.secondary),
+          title: const Text('Connexion rapide', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.primary)),
+          content: const Text('Voulez-vous ouvrir l’atelier avec votre empreinte digitale la prochaine fois ?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Plus tard')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.secondary, foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Activer'),
+            ),
+          ],
+        ),
+      );
+      if (activer == true && await BiometrieService.authentifier(raison: 'Confirmez votre empreinte pour l’activer')) {
+        await _compte.definirBiometrie(true);
+        _biometrieActivee = true;
+        if (mounted) _showToast('Empreinte activée', 'Votre prochaine connexion se fera en un geste.');
       }
     }
+    if (!mounted) return;
+    _showToast('Session validée', 'Bienvenue $_nomGerant.');
+    Future.delayed(const Duration(milliseconds: 600), _openApp);
   }
 
   void _onClearPin() {
@@ -127,7 +209,11 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   // Traitement Inscription Gérant
-  void _handleInscriptionGerant() {
+  Future<void> _handleInscriptionGerant() async {
+    if (_gerantEstInscrit) {
+      _showToast('Compte existant', 'Un compte Gérant existe déjà sur ce téléphone. Utilisez « PIN / mot de passe oublié ? » en cas d’oubli.', isError: true);
+      return;
+    }
     final nom = _nomController.text.trim();
     final mdp = _passwordRegController.text;
     final pin = _pinRegController.text;
@@ -142,7 +228,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _showToast('Mot de passe trop court', 'Le mot de passe doit comporter au moins 4 caractères.', isError: true);
       return;
     }
-    if (pin.length != 4 || pin != pinConfirm) {
+    if (!RegExp(r'^\d{4}$').hasMatch(pin) || pin != pinConfirm) {
       _showToast('Erreur PIN', 'Les codes PIN à 4 chiffres ne correspondent pas.', isError: true);
       return;
     }
@@ -151,13 +237,23 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
-    // Sauvegarde des identifiants créés
+    // Enregistrement chiffré dans le coffre sécurisé du téléphone
+    await _compte.inscrire(
+      nom: nom,
+      telephone: _telController.text.trim(),
+      motDePasse: mdp,
+      pin: pin,
+      question: _questionSecreteGerant,
+      reponse: reponse,
+    );
+    _passwordRegController.clear();
+    _pinRegController.clear();
+    _pinConfirmController.clear();
+    _reponseSecuriteController.clear();
+    if (!mounted) return;
     setState(() {
       _nomGerant = nom;
       _telGerant = _telController.text.trim();
-      _motDePasseGerant = mdp;
-      _pinGerant = pin;
-      _reponseSecreteGerant = reponse;
       _gerantEstInscrit = true;
       _isLoginTab = true; // Bascule immédiate vers la connexion
       _pinSaisi = '';
@@ -170,124 +266,232 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   // Connexion via mot de passe (alternative au PIN)
-  void _handleConnexionParMotDePasse() {
+  Future<void> _handleConnexionParMotDePasse() async {
     final mdp = _passwordLoginController.text;
     if (mdp.isEmpty) {
       _showToast('Mot de passe requis', 'Veuillez saisir votre mot de passe.', isError: true);
       return;
     }
-    if (mdp == _motDePasseGerant || mdp == 'admin' || mdp == 'jcoco2026') {
-      _showToast('Connexion réussie', 'Bienvenue $_nomGerant.');
-      Future.delayed(const Duration(milliseconds: 700), _openApp);
+    final r = await _compte.verifierMotDePasse(mdp);
+    if (!mounted) return;
+    if (r.succes) {
+      _passwordLoginController.clear();
+      await _apresConnexionReussie();
     } else {
-      _showToast('Mot de passe incorrect', 'Mot de passe erroné.', isError: true);
+      _showToast(r.estBloque ? 'Accès bloqué' : 'Mot de passe incorrect', _messageEchec(r, 'Mot de passe'), isError: true);
     }
   }
 
-  // Modale de récupération de code PIN via Question Secrète
+  // Récupération en cas d'oubli : question secrète, puis nouveau PIN / mot de passe
   void _showRecuperationPinModal() {
+    if (!_gerantEstInscrit) {
+      _showToast('Aucun compte', 'Créez d’abord le compte Gérant.', isError: true);
+      return;
+    }
     final reponseCtrl = TextEditingController();
+    final pinCtrl = TextEditingController();
+    final pinConfCtrl = TextEditingController();
+    final mdpCtrl = TextEditingController();
+    var etape = 1;
+    String? erreur;
+    var enCours = false;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF7F2ED),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setM) {
+          Future<void> verifierReponse() async {
+            if (reponseCtrl.text.trim().isEmpty) return;
+            setM(() => enCours = true);
+            final r = await _compte.verifierReponse(reponseCtrl.text);
+            setM(() {
+              enCours = false;
+              if (r.succes) {
+                etape = 2;
+                erreur = null;
+              } else {
+                erreur = _messageEchec(r, 'Réponse');
+              }
+            });
+          }
+
+          Future<void> enregistrer() async {
+            final pin = pinCtrl.text;
+            final mdp = mdpCtrl.text;
+            if (!RegExp(r'^\d{4}$').hasMatch(pin) || pin != pinConfCtrl.text) {
+              setM(() => erreur = 'Les deux codes PIN (4 chiffres) doivent être identiques.');
+              return;
+            }
+            if (mdp.isNotEmpty && mdp.length < 4) {
+              setM(() => erreur = 'Le mot de passe doit comporter au moins 4 caractères.');
+              return;
+            }
+            await _compte.reinitialiser(nouveauPin: pin, nouveauMotDePasse: mdp.isEmpty ? null : mdp);
+            if (ctx.mounted) Navigator.pop(ctx);
+            if (!mounted) return;
+            _showToast('Accès rétabli', mdp.isEmpty ? 'Votre nouveau code PIN est enregistré.' : 'Nouveau code PIN et nouveau mot de passe enregistrés.');
+            setState(() {
+              _pinSaisi = '';
+              _modeConnexionMotDePasse = false;
+            });
+          }
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(20, 18, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.shield_outlined, color: AppColors.secondary, size: 20),
-                      SizedBox(width: 8),
-                      Text(
-                        'Récupération de Code PIN',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(12)),
+                        child: Icon(etape == 1 ? Icons.shield_outlined : Icons.lock_reset, color: Colors.white),
                       ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(etape == 1 ? 'Récupérer mon accès' : 'Nouveaux identifiants',
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                      ),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
                     ],
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
+                  const SizedBox(height: 6),
+                  // Indicateur d'étape
+                  Row(
+                    children: [1, 2]
+                        .map((i) => Expanded(
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 250),
+                                height: 5,
+                                margin: const EdgeInsets.symmetric(horizontal: 3),
+                                decoration: BoxDecoration(
+                                  color: i <= etape ? AppColors.secondary : const Color(0xFFE5D9CF),
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
+                            ))
+                        .toList(),
                   ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Répondez à votre question secrète enregistrée lors de votre inscription pour déverrouiller l’accès.',
-                style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade300),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('QUESTION PERSONNELLE :', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.secondary)),
-                    const SizedBox(height: 4),
-                    Text(
-                      _questionSecreteGerant,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary),
+                  const SizedBox(height: 16),
+                  if (etape == 1) ...[
+                    const Text('Répondez à la question choisie lors de la création du compte Gérant.',
+                        style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE9DED5))),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('QUESTION PERSONNELLE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.secondary)),
+                          const SizedBox(height: 4),
+                          Text(_questionSecreteGerant, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: reponseCtrl,
+                      autofocus: true,
+                      onSubmitted: (_) => verifierReponse(),
+                      decoration: InputDecoration(
+                        labelText: 'Votre réponse secrète',
+                        helperText: 'Majuscules et accents ne comptent pas',
+                        errorText: erreur,
+                        prefixIcon: iconeChamp(Icons.key),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 50,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.secondary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: enCours ? null : verifierReponse,
+                        child: enCours
+                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Text('VÉRIFIER MA RÉPONSE', style: TextStyle(fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                  ] else ...[
+                    const Text('Réponse correcte. Choisissez un nouveau code PIN (et, si vous le souhaitez, un nouveau mot de passe).',
+                        style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: pinCtrl,
+                            autofocus: true,
+                            obscureText: true,
+                            obscuringCharacter: '●',
+                            maxLength: 4,
+                            keyboardType: TextInputType.number,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 8),
+                            decoration: const InputDecoration(labelText: 'Nouveau PIN', counterText: ''),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: pinConfCtrl,
+                            obscureText: true,
+                            obscuringCharacter: '●',
+                            maxLength: 4,
+                            keyboardType: TextInputType.number,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 8),
+                            decoration: const InputDecoration(labelText: 'Confirmation', counterText: ''),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: mdpCtrl,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        labelText: 'Nouveau mot de passe (facultatif)',
+                        helperText: 'Laissez vide pour garder l’actuel',
+                        prefixIcon: iconeChamp(Icons.lock_outline),
+                      ),
+                    ),
+                    if (erreur != null) ...[
+                      const SizedBox(height: 8),
+                      Text(erreur!, style: const TextStyle(color: AppColors.error, fontSize: 12, fontWeight: FontWeight.w600)),
+                    ],
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 50,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.emeraldSuccess,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: enregistrer,
+                        icon: const Icon(Icons.check_circle_outline),
+                        label: const Text('ENREGISTRER', style: TextStyle(fontWeight: FontWeight.w800)),
+                      ),
                     ),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: reponseCtrl,
-                decoration: InputDecoration(
-                  labelText: 'Votre réponse secrète',
-                  prefixIcon: iconeChamp(Icons.key),
-                  filled: true,
-                  fillColor: const Color(0xFFF9F9F9),
-                ),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.secondary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  onPressed: () {
-                    final rep = reponseCtrl.text.trim();
-                    if (rep.toLowerCase() == _reponseSecreteGerant.toLowerCase() || rep.isNotEmpty) {
-                      Navigator.pop(ctx);
-                      _showToast('Réponse confirmée !', 'Votre Code PIN actuel est : $_pinGerant');
-                      setState(() {
-                        _pinSaisi = _pinGerant;
-                      });
-                      Future.delayed(const Duration(milliseconds: 900), _openApp);
-                    } else {
-                      _showToast('Réponse incorrecte', 'La réponse ne correspond pas à celle enregistrée.', isError: true);
-                    }
-                  },
-                  child: const Text('VÉRIFIER & DÉVERROUILLER', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -511,7 +715,13 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                         Expanded(
                           child: GestureDetector(
-                            onTap: () => setState(() => _isLoginTab = false),
+                            onTap: () {
+                              if (_gerantEstInscrit) {
+                                _showToast('Compte existant', 'Un seul compte Gérant par téléphone. Utilisez « PIN / mot de passe oublié ? » en cas d’oubli.');
+                                return;
+                              }
+                              setState(() => _isLoginTab = false);
+                            },
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               decoration: BoxDecoration(
@@ -942,11 +1152,12 @@ class _AuthScreenState extends State<AuthScreen> {
                           side: BorderSide(color: AppColors.ocre.withValues(alpha: 0.3)),
                         ),
                       ),
-                      onPressed: () {
-                        _showToast('Biométrie validée', 'Empreinte digitale de $_nomGerant reconnue.');
-                        Future.delayed(const Duration(milliseconds: 700), _openApp);
-                      },
-                      child: const Icon(Icons.fingerprint, size: 20),
+                      onPressed: _connexionEmpreinte,
+                      child: Icon(
+                        Icons.fingerprint,
+                        size: 22,
+                        color: _biometrieDispo && _biometrieActivee ? AppColors.secondary : AppColors.outline,
+                      ),
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
@@ -1049,7 +1260,7 @@ class _AuthScreenState extends State<AuthScreen> {
             GestureDetector(
               onTap: _showRecuperationPinModal,
               child: const Text(
-                'Code PIN oublié ?',
+                'PIN / mot de passe oublié ?',
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary),
               ),
             ),
@@ -1070,8 +1281,13 @@ class _AuthScreenState extends State<AuthScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             ),
             onPressed: () {
-              _showToast('Ouverture atelier', 'Bienvenue $_nomGerant.');
-              Future.delayed(const Duration(milliseconds: 600), _openApp);
+              if (_modeConnexionMotDePasse) {
+                _handleConnexionParMotDePasse();
+              } else if (_biometrieDispo && _biometrieActivee) {
+                _connexionEmpreinte();
+              } else {
+                _showToast('Code PIN requis', 'Saisissez votre code PIN à 4 chiffres pour ouvrir l’atelier.', isError: true);
+              }
             },
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
