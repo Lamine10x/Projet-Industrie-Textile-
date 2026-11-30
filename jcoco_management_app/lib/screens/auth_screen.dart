@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
+import '../widgets/jcoco_visuels.dart';
 import 'main_shell.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -16,7 +17,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   // Données enregistrées du Gérant après inscription
   String _nomGerant = 'Maître Jean';
-  String _telGerant = '+225 07 88 44 22 10';
+  String _telGerant = '+225 01 60 84 53 04';
   String _motDePasseGerant = '';
   String _pinGerant = '1234';
   String _questionSecreteGerant = 'Nom de votre premier motif batik ?';
@@ -31,7 +32,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   // Formulaire d'inscription du Gérant
   final _nomController = TextEditingController(text: 'Maître Jean Kouadio');
-  final _telController = TextEditingController(text: '+225 07 88 44 22 10');
+  final _telController = TextEditingController(text: '+225 01 60 84 53 04');
   final _passwordRegController = TextEditingController();
   final _pinRegController = TextEditingController();
   final _pinConfirmController = TextEditingController();
@@ -252,10 +253,9 @@ class _AuthScreenState extends State<AuthScreen> {
                 controller: reponseCtrl,
                 decoration: InputDecoration(
                   labelText: 'Votre réponse secrète',
-                  prefixIcon: const Icon(Icons.key, size: 18),
+                  prefixIcon: iconeChamp(Icons.key),
                   filled: true,
                   fillColor: const Color(0xFFF9F9F9),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                 ),
               ),
               const SizedBox(height: 18),
@@ -312,7 +312,7 @@ class _AuthScreenState extends State<AuthScreen> {
           children: [
             // HEADER TERRACOTTA ARTISANAL
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              clipBehavior: Clip.antiAlias,
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
@@ -327,7 +327,39 @@ class _AuthScreenState extends State<AuthScreen> {
                   BoxShadow(color: Color(0x33B24822), blurRadius: 16, offset: Offset(0, 6)),
                 ],
               ),
-              child: Column(
+              child: Stack(
+                children: [
+                  // Vidéo de l'atelier en boucle, visible pendant l'inscription
+                  Positioned.fill(
+                    child: AnimatedOpacity(
+                      opacity: _isLoginTab ? 0 : 1,
+                      duration: const Duration(milliseconds: 500),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          VideoFond(
+                            video: AppImages.videoInscription,
+                            imageSecours: AppImages.tamponsAdinkra,
+                            actif: !_isLoginTab,
+                          ),
+                          // Voile terracotta : garde la couleur J.COCO et la lisibilité
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0xA6B24822), Color(0x40A23E18), Color(0xB3A23E18)],
+                                stops: [0, 0.5, 1],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                    child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Ligne supérieure avec Badge et Bouton Retour Inscription
@@ -344,16 +376,8 @@ class _AuthScreenState extends State<AuthScreen> {
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
                             ),
-                            child: const Center(
-                              child: Text(
-                                'JC',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
+                            padding: const EdgeInsets.all(4),
+                            child: const JcocoLogo(surFondSombre: true),
                           ),
                           const SizedBox(width: 10),
                           const Column(
@@ -420,6 +444,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       color: Colors.white,
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
+                      shadows: [Shadow(color: Color(0x99000000), blurRadius: 8)],
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -428,8 +453,10 @@ class _AuthScreenState extends State<AuthScreen> {
                         ? 'Accédez au tableau de bord, stocks, cuves et ventes.'
                         : 'Créez votre accès Maître d’Atelier (Mot de passe, code PIN et question secrète).',
                     style: const TextStyle(
-                      color: Color(0xFFFDE8DF),
+                      color: Colors.white,
                       fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      shadows: [Shadow(color: Color(0xB3000000), blurRadius: 6)],
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -519,6 +546,9 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                 ],
               ),
+                  ),
+                ],
+              ),
             ),
 
             // CONTENU DU FORMULAIRE DÉROULANT
@@ -571,10 +601,7 @@ class _AuthScreenState extends State<AuthScreen> {
           controller: _nomController,
           decoration: InputDecoration(
             labelText: 'Nom complet du Gérant',
-            prefixIcon: const Icon(Icons.person_outline, size: 18),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            prefixIcon: iconeChamp(Icons.person_outline),
           ),
         ),
         const SizedBox(height: 10),
@@ -583,10 +610,7 @@ class _AuthScreenState extends State<AuthScreen> {
           keyboardType: TextInputType.phone,
           decoration: InputDecoration(
             labelText: 'Téléphone / WhatsApp Atelier',
-            prefixIcon: const Icon(Icons.phone_outlined, size: 18),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            prefixIcon: iconeChamp(Icons.phone_outlined),
           ),
         ),
 
@@ -599,16 +623,14 @@ class _AuthScreenState extends State<AuthScreen> {
           controller: _passwordRegController,
           obscureText: _obscureRegPassword,
           decoration: InputDecoration(
-            labelText: 'Mot de passe (caractères alphanuériques)',
-            hintText: 'Ex: Jcoco2026@Bassam',
-            prefixIcon: const Icon(Icons.lock_outline, size: 18),
+            labelText: 'Mot de passe',
+            hintText: 'Ex : Jcoco2026@Bassam',
+            helperText: 'Lettres et chiffres, 4 caractères minimum',
+            prefixIcon: iconeChamp(Icons.lock_outline),
             suffixIcon: IconButton(
               icon: Icon(_obscureRegPassword ? Icons.visibility_off : Icons.visibility, size: 18),
               onPressed: () => setState(() => _obscureRegPassword = !_obscureRegPassword),
             ),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
 
@@ -626,13 +648,13 @@ class _AuthScreenState extends State<AuthScreen> {
                 maxLength: 4,
                 keyboardType: TextInputType.number,
                 textAlign: TextAlign.center,
-                decoration: InputDecoration(
-                  labelText: 'Code PIN (4)',
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 10, color: AppColors.primary),
+                obscuringCharacter: '●',
+                decoration: const InputDecoration(
+                  labelText: 'Code PIN',
+                  hintText: '····',
                   counterText: '',
-                  prefixIcon: const Icon(Icons.dialpad, size: 18),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  floatingLabelAlignment: FloatingLabelAlignment.center,
                 ),
               ),
             ),
@@ -644,12 +666,13 @@ class _AuthScreenState extends State<AuthScreen> {
                 maxLength: 4,
                 keyboardType: TextInputType.number,
                 textAlign: TextAlign.center,
-                decoration: InputDecoration(
-                  labelText: 'Confirmer PIN',
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 10, color: AppColors.primary),
+                obscuringCharacter: '●',
+                decoration: const InputDecoration(
+                  labelText: 'Confirmation',
+                  hintText: '····',
                   counterText: '',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  floatingLabelAlignment: FloatingLabelAlignment.center,
                 ),
               ),
             ),
@@ -666,10 +689,7 @@ class _AuthScreenState extends State<AuthScreen> {
           isExpanded: true,
           decoration: InputDecoration(
             labelText: 'Sélectionnez votre question secrète',
-            prefixIcon: const Icon(Icons.help_outline, size: 18),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            prefixIcon: iconeChamp(Icons.help_outline),
           ),
           items: _questionsDisponibles.map((q) {
             return DropdownMenuItem<String>(value: q, child: Text(q, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis));
@@ -684,10 +704,7 @@ class _AuthScreenState extends State<AuthScreen> {
           decoration: InputDecoration(
             labelText: 'Votre réponse secrète personnelle',
             hintText: 'Ex: Liane de Bassam',
-            prefixIcon: const Icon(Icons.security, size: 18),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            prefixIcon: iconeChamp(Icons.security),
           ),
         ),
 
@@ -988,14 +1005,13 @@ class _AuthScreenState extends State<AuthScreen> {
                   obscureText: _obscureLoginPassword,
                   decoration: InputDecoration(
                     labelText: 'Mot de passe',
-                    prefixIcon: const Icon(Icons.lock_outline, size: 18),
+                    prefixIcon: iconeChamp(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(_obscureLoginPassword ? Icons.visibility_off : Icons.visibility, size: 18),
                       onPressed: () => setState(() => _obscureLoginPassword = !_obscureLoginPassword),
                     ),
                     filled: true,
                     fillColor: const Color(0xFFF9F9F9),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                 ),
                 const SizedBox(height: 14),
