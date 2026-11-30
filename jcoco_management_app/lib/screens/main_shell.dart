@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 import '../services/app_state.dart';
+import '../services/whatsapp_service.dart';
+import '../core/utils/initiales.dart';
 import 'auth_screen.dart';
+import 'paiement_mobile_sheet.dart';
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  /// Nom complet du gérant connecté (sert aux initiales de la bannière profil).
+  final String nomGerant;
+  final String telephoneGerant;
+
+  const MainShell({super.key, this.nomGerant = '', this.telephoneGerant = ''});
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -13,12 +20,73 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   final AppState _state = AppState();
 
+  String get _nomGerant => widget.nomGerant.trim().isEmpty ? 'Gérant' : widget.nomGerant.trim();
+  String get _initiales => initialesDe(widget.nomGerant);
+
   @override
   void initState() {
     super.initState();
     _state.addListener(() {
       if (mounted) setState(() {});
     });
+  }
+
+  // Numéro WhatsApp de la partenaire Styliste Awa K. (donnée de démonstration)
+  static const String _numeroAwaK = '+225 07 00 00 00 01';
+
+  /// Ouvre WhatsApp vers [numero] et prévient l'utilisateur en cas d'échec.
+  Future<void> _ouvrirWhatsApp(String numero, {String message = ''}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!WhatsAppService.estValide(numero)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Numéro WhatsApp invalide. Exemple : 07 88 44 22 10')),
+      );
+      return;
+    }
+    final ok = await WhatsAppService.ouvrirConversation(numero, message: message);
+    if (!ok) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Impossible d'ouvrir WhatsApp sur ce téléphone.")),
+      );
+    }
+  }
+
+  /// Demande le numéro WhatsApp du client (retourne null si annulé).
+  Future<String?> _demanderNumeroClient() {
+    final ctrl = TextEditingController();
+    String? erreur;
+    return showDialog<String>(
+      context: context,
+      builder: (dCtx) => StatefulBuilder(
+        builder: (dCtx2, setDialogState) => AlertDialog(
+          title: const Text('Numéro WhatsApp du client', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              hintText: '07 88 44 22 10',
+              prefixIcon: const Icon(Icons.phone_android),
+              errorText: erreur,
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Annuler')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.secondary, foregroundColor: Colors.white),
+              onPressed: () {
+                if (!WhatsAppService.estValide(ctrl.text)) {
+                  setDialogState(() => erreur = 'Numéro invalide');
+                  return;
+                }
+                Navigator.pop(dCtx, ctrl.text.trim());
+              },
+              child: const Text('Envoyer'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   String _getTabTitle(int index) {
@@ -145,10 +213,10 @@ class _MainShellState extends State<MainShell> {
                               width: 1.5,
                             ),
                           ),
-                          child: const Center(
+                          child: Center(
                             child: Text(
-                              'MJ',
-                              style: TextStyle(
+                              _initiales,
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 11,
@@ -584,23 +652,29 @@ class _MainShellState extends State<MainShell> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor: AppColors.primary,
-                        child: const Text('AK', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
-                      ),
-                      const SizedBox(width: 10),
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Styliste Awa K.', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary)),
-                          Text('Abidjan Fashion Week 2025', style: TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant)),
-                        ],
-                      ),
-                    ],
+                  Expanded(
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 18,
+                          backgroundColor: AppColors.primary,
+                          child: const Text('AK', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Styliste Awa K.', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary), overflow: TextOverflow.ellipsis),
+                              Text('Abidjan Fashion Week 2025', style: TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant), overflow: TextOverflow.ellipsis),
+                              Text(_numeroAwaK, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.secondary)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
@@ -636,11 +710,12 @@ class _MainShellState extends State<MainShell> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Ouverture WhatsApp vers Styliste Awa K...')),
-                    );
-                  },
+                  onPressed: () => _ouvrirWhatsApp(
+                    _numeroAwaK,
+                    message: 'Bonjour Awa, ici J.COCO Atelier Batik (Grand-Bassam). '
+                        'Nous avons bien reçu votre demande de 10 pièces (4 yards) motif « Liane de Bassam » '
+                        'sur indigo brut dégradé.',
+                  ),
                   icon: const Icon(Icons.chat, size: 14),
                   label: const Text('Répondre sur WhatsApp', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
@@ -1403,11 +1478,12 @@ class _MainShellState extends State<MainShell> {
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
+        String modePaiement = 'especes';
+        final telClientCtrl = TextEditingController();
         return StatefulBuilder(
           builder: (ctx2, setModalState) {
-            String modePaiement = 'especes';
             return Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.of(ctx2).viewInsets.bottom),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1444,72 +1520,33 @@ class _MainShellState extends State<MainShell> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setModalState(() => modePaiement = 'especes'),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            decoration: BoxDecoration(
-                              color: modePaiement == 'especes' ? AppColors.emeraldSuccess : AppColors.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: modePaiement == 'especes' ? AppColors.emeraldSuccess : Colors.transparent, width: 2),
-                            ),
-                            child: Column(
-                              children: [
-                                Icon(Icons.money, color: modePaiement == 'especes' ? Colors.white : AppColors.onSurfaceVariant, size: 22),
-                                const SizedBox(height: 4),
-                                Text('Espèces', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: modePaiement == 'especes' ? Colors.white : AppColors.onSurfaceVariant)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                      Expanded(child: _buildModePaiementBtn('especes', 'Espèces', Icons.money, AppColors.emeraldSuccess, modePaiement, (m) => setModalState(() => modePaiement = m))),
                       const SizedBox(width: 8),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setModalState(() => modePaiement = 'wave'),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            decoration: BoxDecoration(
-                              color: modePaiement == 'wave' ? AppColors.secondary : AppColors.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: modePaiement == 'wave' ? AppColors.secondary : Colors.transparent, width: 2),
-                            ),
-                            child: Column(
-                              children: [
-                                Icon(Icons.phone_android, color: modePaiement == 'wave' ? Colors.white : AppColors.onSurfaceVariant, size: 22),
-                                const SizedBox(height: 4),
-                                Text('Wave / Orange', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: modePaiement == 'wave' ? Colors.white : AppColors.onSurfaceVariant)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setModalState(() => modePaiement = 'moov'),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            decoration: BoxDecoration(
-                              color: modePaiement == 'moov' ? AppColors.primary : AppColors.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: modePaiement == 'moov' ? AppColors.primary : Colors.transparent, width: 2),
-                            ),
-                            child: Column(
-                              children: [
-                                Icon(Icons.wifi, color: modePaiement == 'moov' ? Colors.white : AppColors.onSurfaceVariant, size: 22),
-                                const SizedBox(height: 4),
-                                Text('Moov Money', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: modePaiement == 'moov' ? Colors.white : AppColors.onSurfaceVariant)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                      Expanded(child: _buildModePaiementBtn('wave', 'Wave', Icons.waves, const Color(0xFF1DC3F0), modePaiement, (m) => setModalState(() => modePaiement = m))),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: _buildModePaiementBtn('orange', 'Orange Money', Icons.phone_iphone, const Color(0xFFFF7900), modePaiement, (m) => setModalState(() => modePaiement = m))),
+                      const SizedBox(width: 8),
+                      Expanded(child: _buildModePaiementBtn('moov', 'Moov Money', Icons.wifi, AppColors.primary, modePaiement, (m) => setModalState(() => modePaiement = m))),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('WHATSAPP DU CLIENT (OPTIONNEL)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: telClientCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      hintText: '07 88 44 22 10',
+                      prefixIcon: const Icon(Icons.phone_android, size: 18),
+                      isDense: true,
+                      filled: true,
+                      fillColor: AppColors.surfaceContainerLow,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   SizedBox(
@@ -1521,12 +1558,22 @@ class _MainShellState extends State<MainShell> {
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      onPressed: () {
+                      onPressed: () async {
                         final panierSnapshot = List.from(_state.panier);
                         final totalSnapshot = _state.totalCaisse;
-                        Navigator.pop(ctx);
+                        final telClient = telClientCtrl.text.trim();
+                        if (modePaiement == 'wave' || modePaiement == 'orange') {
+                          final recu = await showPaiementMobileSheet(
+                            context,
+                            mode: modePaiement,
+                            montant: totalSnapshot,
+                            telClient: telClient,
+                          );
+                          if (!recu) return; // paiement annulé : on reste sur le règlement
+                        }
+                        if (ctx.mounted) Navigator.pop(ctx);
                         _state.viderPanier();
-                        _showTicketCaisse(panierSnapshot, totalSnapshot, modePaiement);
+                        _showTicketCaisse(panierSnapshot, totalSnapshot, modePaiement, telClient: telClient);
                       },
                       icon: const Icon(Icons.check_circle, size: 18),
                       label: const Text('VALIDER ET ÉMETTRE LE REÇU', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
@@ -1538,6 +1585,29 @@ class _MainShellState extends State<MainShell> {
           },
         );
       },
+    );
+  }
+
+  Widget _buildModePaiementBtn(String mode, String label, IconData icon, Color couleur, String modeActif, ValueChanged<String> onSelect) {
+    final actif = mode == modeActif;
+    return GestureDetector(
+      onTap: () => onSelect(mode),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: actif ? couleur : AppColors.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: actif ? couleur : Colors.transparent, width: 2),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: actif ? Colors.white : AppColors.onSurfaceVariant, size: 22),
+            const SizedBox(height: 4),
+            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: actif ? Colors.white : AppColors.onSurfaceVariant)),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1655,15 +1725,16 @@ class _MainShellState extends State<MainShell> {
                       shape: BoxShape.circle,
                       border: Border.all(color: AppColors.secondaryFixed, width: 2),
                     ),
-                    child: const Center(
-                      child: Text('MJ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+                    child: Center(
+                      child: Text(_initiales, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
                     ),
                   ),
                   const SizedBox(width: 14),
-                  Column(
+                  Expanded(
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Maître Jean Kouadio', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                      Text(_nomGerant, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary), overflow: TextOverflow.ellipsis),
                       const Text('Gérant · Atelier J.COCO Bassam', style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
                       const SizedBox(height: 4),
                       Container(
@@ -1676,6 +1747,7 @@ class _MainShellState extends State<MainShell> {
                       ),
                     ],
                   ),
+                  ),
                 ],
               ),
               const SizedBox(height: 20),
@@ -1687,11 +1759,11 @@ class _MainShellState extends State<MainShell> {
                   child: const Icon(Icons.person_outline, color: AppColors.primary, size: 20),
                 ),
                 title: const Text('Mon Profil', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                subtitle: const Text('+225 07 88 44 22 10', style: TextStyle(fontSize: 11)),
+                subtitle: Text(widget.telephoneGerant.isEmpty ? '—' : widget.telephoneGerant, style: const TextStyle(fontSize: 11)),
                 trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
                 onTap: () {
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profil Maître Jean Kouadio')));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Profil $_nomGerant')));
                 },
               ),
               ListTile(
@@ -1734,8 +1806,8 @@ class _MainShellState extends State<MainShell> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text("Fermer l'Atelier ?", style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.primary)),
-        content: const Text(
-          'Vous allez fermer la session de Maître Jean.\nToutes les données non sauvegardées seront perdues.',
+        content: Text(
+          'Vous allez fermer la session de $_nomGerant.\nToutes les données non sauvegardées seront perdues.',
           style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
         ),
         actions: [
@@ -1945,11 +2017,17 @@ class _MainShellState extends State<MainShell> {
   // ==========================================
   // TICKET DE CAISSE NUMÉRIQUE
   // ==========================================
-  void _showTicketCaisse(List<dynamic> panier, int total, String modePaiement) {
+  void _showTicketCaisse(List<dynamic> panier, int total, String modePaiement, {String telClient = ''}) {
     final now = DateTime.now();
     final dateStr = '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
     final heureStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-    final modeLabel = modePaiement == 'especes' ? 'Espèces (Cash)' : modePaiement == 'wave' ? 'Wave / Orange Money' : 'Moov Money';
+    const libellesModes = {
+      'especes': 'Espèces (Cash)',
+      'wave': 'Wave',
+      'orange': 'Orange Money',
+      'moov': 'Moov Money',
+    };
+    final modeLabel = libellesModes[modePaiement] ?? modePaiement;
     final numRecu = 'JC-${now.millisecondsSinceEpoch.toString().substring(7)}';
 
     showModalBottomSheet(
@@ -2065,6 +2143,16 @@ class _MainShellState extends State<MainShell> {
                                       Text(modeLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
                                     ],
                                   ),
+                                  if (telClient.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        const Text('Client (WhatsApp)', style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+                                        Text(telClient, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                                      ],
+                                    ),
+                                  ],
                                   const SizedBox(height: 16),
                                   const Center(child: Text('- - - - - - - - - - - - - - -', style: TextStyle(color: Colors.grey, letterSpacing: 2, fontSize: 10))),
                                   const SizedBox(height: 8),
@@ -2099,9 +2187,21 @@ class _MainShellState extends State<MainShell> {
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                 padding: const EdgeInsets.symmetric(vertical: 14),
                               ),
-                              onPressed: () {
-                                Navigator.pop(ctx);
-                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('📲 Partage WhatsApp en cours...')));
+                              onPressed: () async {
+                                final numero = telClient.isNotEmpty ? telClient : await _demanderNumeroClient();
+                                if (numero == null || !mounted) return;
+                                final lignes = panier
+                                    .map((l) => '• ${l.piece.nom} × ${l.quantite} : ${l.total} FCFA')
+                                    .join('\n');
+                                final message = '★ J.COCO ATELIER BATIK ★\n'
+                                    'Reçu N° $numRecu du $dateStr à $heureStr\n\n'
+                                    '$lignes\n\n'
+                                    'TOTAL PAYÉ : $total FCFA\n'
+                                    'Paiement : $modeLabel\n\n'
+                                    'Merci pour votre confiance !\n'
+                                    'Artisanat authentique de Grand-Bassam';
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                await _ouvrirWhatsApp(numero, message: message);
                               },
                               icon: const Icon(Icons.share, size: 16),
                               label: const Text('WhatsApp', style: TextStyle(fontWeight: FontWeight.bold)),
