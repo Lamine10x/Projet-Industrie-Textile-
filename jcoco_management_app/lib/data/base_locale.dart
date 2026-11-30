@@ -1,0 +1,90 @@
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+/// Base SQLite locale de l'atelier (hors ligne, sur le téléphone).
+///
+/// Schéma (version 1) :
+/// - meta          : réglages et compteurs (clé / valeur)
+/// - pieces        : stock des pièces finies du catalogue
+/// - matieres      : quantités des matières premières (coton, cire, pigments)
+/// - lots          : lots en fabrication dans le pipeline
+/// - reservations  : ateliers clients (rappels, matériel, facture)
+/// - ventes        : ventes de la caisse
+/// - lignes_vente  : détail des articles de chaque vente
+class BaseLocale {
+  BaseLocale._();
+
+  static const String nomFichier = 'jcoco_atelier.db';
+  static const int version = 1;
+
+  static Future<Database> ouvrir({DatabaseFactory? fabrique, String? chemin}) async {
+    final f = fabrique ?? databaseFactory;
+    final lieu = chemin ?? p.join(await f.getDatabasesPath(), nomFichier);
+    return f.openDatabase(
+      lieu,
+      options: OpenDatabaseOptions(
+        version: version,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (db, v) => creerSchema(db),
+      ),
+    );
+  }
+
+  static Future<void> creerSchema(Database db) async {
+    final b = db.batch();
+    b.execute('CREATE TABLE meta (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)');
+    b.execute('CREATE TABLE pieces (id TEXT PRIMARY KEY, stock INTEGER NOT NULL)');
+    b.execute('CREATE TABLE matieres (id TEXT PRIMARY KEY, quantite REAL NOT NULL)');
+    b.execute('''
+      CREATE TABLE lots (
+        id TEXT PRIMARY KEY,
+        motif TEXT NOT NULL,
+        artisan TEXT NOT NULL,
+        metres INTEGER NOT NULL,
+        etape INTEGER NOT NULL,
+        ordre INTEGER NOT NULL
+      )''');
+    b.execute('''
+      CREATE TABLE reservations (
+        id TEXT PRIMARY KEY,
+        client TEXT NOT NULL,
+        telephone TEXT NOT NULL,
+        debut INTEGER NOT NULL,
+        participants INTEGER NOT NULL,
+        formule TEXT NOT NULL,
+        lieu TEXT NOT NULL,
+        notes TEXT NOT NULL,
+        source TEXT NOT NULL,
+        statut INTEGER NOT NULL,
+        rappels TEXT NOT NULL,
+        materiel_prepare TEXT NOT NULL,
+        prix_negocie INTEGER,
+        supplements TEXT NOT NULL,
+        remise INTEGER NOT NULL,
+        acompte INTEGER NOT NULL,
+        encaisse INTEGER NOT NULL,
+        mode_paiement TEXT
+      )''');
+    b.execute('CREATE INDEX idx_reservations_debut ON reservations(debut)');
+    b.execute('''
+      CREATE TABLE ventes (
+        id TEXT PRIMARY KEY,
+        date INTEGER NOT NULL,
+        total INTEGER NOT NULL,
+        mode TEXT NOT NULL,
+        regime TEXT NOT NULL,
+        telephone_client TEXT NOT NULL
+      )''');
+    b.execute('CREATE INDEX idx_ventes_date ON ventes(date)');
+    b.execute('''
+      CREATE TABLE lignes_vente (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        vente_id TEXT NOT NULL REFERENCES ventes(id) ON DELETE CASCADE,
+        piece_id TEXT NOT NULL,
+        libelle TEXT NOT NULL,
+        quantite INTEGER NOT NULL,
+        prix_unitaire INTEGER NOT NULL
+      )''');
+    await b.commit(noResult: true);
+  }
+}

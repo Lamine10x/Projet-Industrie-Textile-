@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'services/rappels_service.dart';
+import 'services/app_state.dart';
+import 'data/depot_atelier.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/constants/app_colors.dart';
 import 'screens/splash_screen.dart';
@@ -11,6 +13,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('fr_FR');
   await RappelsService.initialiser();
+  // Base locale : recharge stocks, lots, ateliers clients et ventes enregistrés.
+  try {
+    await AppState.instance.brancherDepot(await DepotAtelier.ouvrir());
+  } catch (e) {
+    debugPrint('Base locale indisponible, données de démonstration utilisées : $e');
+  }
   runApp(const JCocoManagementApp());
 }
 

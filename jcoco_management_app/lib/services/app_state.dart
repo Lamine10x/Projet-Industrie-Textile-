@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import '../widgets/jcoco_visuels.dart';
 import '../models/reservation_atelier.dart';
 import 'rappels_service.dart';
+import '../data/depot_atelier.dart';
 
 class PieceBatik {
   final String id;
   final String nom;
   final String motif;
   final String longueur;
-  final int stock;
+  int stock;
   final int prixUnitaire;
   final String statut;
   final String imageUri;
@@ -84,6 +85,106 @@ class LignePanier {
 }
 
 class AppState extends ChangeNotifier {
+  /// Instance unique, chargée au démarrage depuis la base locale.
+  static final AppState instance = AppState();
+
+  // ---------------------------------------------------------------------------
+  // PERSISTANCE LOCALE (SQLite)
+  // ---------------------------------------------------------------------------
+  DepotAtelier? _depot;
+  final List<Vente> ventes = [];
+
+  /// Branche la base locale : au premier lancement, enregistre les données
+  /// de départ ; ensuite, recharge tout ce qui a été sauvegardé.
+  Future<void> brancherDepot(DepotAtelier depot) async {
+    _depot = depot;
+    if (!await depot.estInitialise()) {
+      for (final p in pieces) {
+        await depot.sauverStockPiece(p.id, p.stock);
+      }
+      for (final m in matieres) {
+        await depot.sauverMatiere(m.id, m.quantite);
+      }
+      await _sauverLots();
+      for (final r in reservations) {
+        await depot.sauverReservation(r);
+      }
+      await depot.ecrireMeta('compteur_lots', '$_compteurLots');
+      await depot.ecrireMeta('compteur_resa', '$_compteurResa');
+      await depot.marquerInitialise();
+    } else {
+      final stocks = await depot.stocksPieces();
+      for (final p in pieces) {
+        p.stock = stocks[p.id] ?? p.stock;
+      }
+      final quantites = await depot.quantitesMatieres();
+      for (final m in matieres) {
+        m.quantite = quantites[m.id] ?? m.quantite;
+      }
+      lots
+        ..clear()
+        ..addAll((await depot.chargerLots()).map((l) => LotAtelier(id: l.id, motif: l.motif, artisan: l.artisan, metres: l.metres, etape: l.etape)));
+      reservations
+        ..clear()
+        ..addAll(await depot.chargerReservations());
+      _compteurLots = int.tryParse(await depot.lireMeta('compteur_lots') ?? '') ?? _compteurLots;
+      _compteurResa = int.tryParse(await depot.lireMeta('compteur_resa') ?? '') ?? _compteurResa;
+    }
+    ventes
+      ..clear()
+      ..addAll(await depot.chargerVentes(depuis: DateTime.now().subtract(const Duration(days: 90))));
+    notifyListeners();
+  }
+
+  /// Exécute une écriture en base sans bloquer l'interface.
+  void _persister(Future<void> Function(DepotAtelier d) action) {
+    final d = _depot;
+    if (d == null) return;
+    action(d).catchError((Object e) => debugPrint('Sauvegarde locale impossible : $e'));
+  }
+
+  Future<void> _sauverLots() async => _depot?.sauverLots([
+        for (final l in lots) LotEnregistre(l.id, l.motif, l.artisan, l.metres, l.etape),
+      ]);
+
+  // ---------------------------------------------------------------------------
+  // VENTES (caisse)
+  // ---------------------------------------------------------------------------
+
+  /// Enregistre la vente du panier, décrémente le stock et sauvegarde.
+  Vente enregistrerVente({required String mode, String telephoneClient = ''}) {
+    final now = DateTime.now();
+    final vente = Vente(
+      id: 'V-${now.millisecondsSinceEpoch}',
+      date: now,
+      total: totalCaisse,
+      mode: mode,
+      regime: tarifRegime,
+      telephoneClient: telephoneClient,
+      lignes: [
+        for (final l in panier) LigneVente(pieceId: l.piece.id, libelle: l.piece.nom, quantite: l.quantite, prixUnitaire: l.piece.prixUnitaire),
+      ],
+    );
+    for (final l in panier) {
+      l.piece.stock = (l.piece.stock - l.quantite).clamp(0, 1 << 31);
+      final p = l.piece;
+      _persister((d) => d.sauverStockPiece(p.id, p.stock));
+    }
+    ventes.insert(0, vente);
+    _persister((d) => d.enregistrerVente(vente));
+    notifyListeners();
+    return vente;
+  }
+
+  List<Vente> get ventesDuJour {
+    final n = DateTime.now();
+    return ventes.where((v) => v.date.year == n.year && v.date.month == n.month && v.date.day == n.day).toList();
+  }
+
+  int get recetteDuJour => ventesDuJour.fold(0, (s, v) => s + v.total);
+  int get piecesGrosDuJour => ventesDuJour.where((v) => v.regime == 'gros').fold(0, (s, v) => s + v.nombrePieces);
+  int get piecesDetailDuJour => ventesDuJour.where((v) => v.regime != 'gros').fold(0, (s, v) => s + v.nombrePieces);
+
   // Navigation active : 0 = Dashboard, 1 = Stocks, 2 = Atelier, 3 = Ventes, 4 = Vitrine
   int activeTab = 0;
 
@@ -165,6 +266,10 @@ class AppState extends ChangeNotifier {
     final lot = LotAtelier(id: '#BTK-2026-${(_compteurLots++).toString().padLeft(3, '0')}', motif: motif, artisan: artisan, metres: metres, etape: 1);
     lots.insert(0, lot);
     activePipelineStep = 1;
+    _persister((d) async {
+      await _sauverLots();
+      await d.ecrireMeta('compteur_lots', '$_compteurLots');
+    });
     notifyListeners();
     return lot;
   }
@@ -181,7 +286,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  late final List<ReservationAtelier> reservations = _exemplesReservations();
+  final List<ReservationAtelier> reservations = _exemplesReservations();
 
   static List<ReservationAtelier> _exemplesReservations() {
     final now = DateTime.now();
@@ -243,21 +348,31 @@ class AppState extends ChangeNotifier {
   }
 
   int _compteurResa = 4;
-  String nouvelIdReservation() => 'RES-${(_compteurResa++).toString().padLeft(4, '0')}';
+  String nouvelIdReservation() {
+    final id = 'RES-${(_compteurResa++).toString().padLeft(4, '0')}';
+    _persister((d) => d.ecrireMeta('compteur_resa', '$_compteurResa'));
+    return id;
+  }
 
   Future<int> enregistrerReservation(ReservationAtelier r) async {
     if (!reservations.contains(r)) reservations.add(r);
+    _persister((d) => d.sauverReservation(r));
     notifyListeners();
     return RappelsService.programmer(r);
   }
 
   Future<void> supprimerReservation(ReservationAtelier r) async {
     reservations.remove(r);
+    _persister((d) => d.supprimerReservation(r.id));
     notifyListeners();
     await RappelsService.annuler(r);
   }
 
-  void majReservation() => notifyListeners();
+  /// À appeler après toute modification d'une réservation (matériel, facture, statut…).
+  void majReservation([ReservationAtelier? r]) {
+    if (r != null) _persister((d) => d.sauverReservation(r));
+    notifyListeners();
+  }
 
   /// Fait passer le lot à l'étape suivante ; retourne le nom de la nouvelle étape.
   String validerEtape(LotAtelier lot) {
@@ -267,6 +382,7 @@ class AppState extends ChangeNotifier {
     } else {
       lots.remove(lot);
     }
+    _persister((_) => _sauverLots());
     notifyListeners();
     return lot.etape <= 5 ? nomsEtapes[lot.etape - 1] : 'Terminé';
   }
@@ -311,6 +427,7 @@ class AppState extends ChangeNotifier {
     for (final m in matieres) {
       if (m.ratio < 1) {
         m.quantite = m.seuil * 2;
+        _persister((d) => d.sauverMatiere(m.id, m.quantite));
         n++;
       }
     }
@@ -320,6 +437,7 @@ class AppState extends ChangeNotifier {
 
   void enregistrerReception(MatierePremiere m, double quantiteRecue) {
     m.quantite += quantiteRecue;
+    _persister((d) => d.sauverMatiere(m.id, m.quantite));
     notifyListeners();
   }
 
