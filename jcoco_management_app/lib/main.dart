@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'services/rappels_service.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/constants/app_colors.dart';
 import 'screens/splash_screen.dart';
+import 'widgets/jcoco_visuels.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('fr_FR');
+  await RappelsService.initialiser();
   runApp(const JCocoManagementApp());
 }
 
@@ -20,6 +26,13 @@ class JCocoManagementApp extends StatelessWidget {
     return MaterialApp(
       title: 'JCOCO Management APP',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('fr', 'FR'),
+      supportedLocales: const [Locale('fr', 'FR'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -29,6 +42,12 @@ class JCocoManagementApp extends StatelessWidget {
           surface: const Color(0xFFFBF9F5),
         ),
         textTheme: textTheme,
+        inputDecorationTheme: themeChampsJcoco(),
+        textSelectionTheme: const TextSelectionThemeData(
+          cursorColor: AppColors.terracotta,
+          selectionHandleColor: AppColors.terracotta,
+          selectionColor: Color(0x33A23E18),
+        ),
         scaffoldBackgroundColor: const Color(0xFFFBF9F5),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFFFBF9F5),

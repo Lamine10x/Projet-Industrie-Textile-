@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import '../core/constants/app_colors.dart';
+import '../widgets/jcoco_visuels.dart';
+import '../models/reservation_atelier.dart';
+import 'rappels_service.dart';
 
 class PieceBatik {
   final String id;
@@ -10,6 +12,7 @@ class PieceBatik {
   final int prixUnitaire;
   final String statut;
   final String imageUri;
+  final String etiquette; // Bestseller, Artisanat, Édition, Couture…
 
   PieceBatik({
     required this.id,
@@ -20,7 +23,55 @@ class PieceBatik {
     required this.prixUnitaire,
     required this.statut,
     required this.imageUri,
+    this.etiquette = 'Artisanat',
   });
+}
+
+/// Matière première suivie contre les ruptures (tissu Uniwax, cire, pigments).
+class MatierePremiere {
+  final String id;
+  final String nom;
+  final String unite;
+  final double seuil;
+  final String fournisseur;
+  final IconData icone;
+  final Color couleur;
+  double quantite;
+
+  MatierePremiere({
+    required this.id,
+    required this.nom,
+    required this.unite,
+    required this.seuil,
+    required this.fournisseur,
+    required this.icone,
+    required this.couleur,
+    required this.quantite,
+  });
+
+  /// Niveau rapporté au seuil de sécurité (1 = seuil atteint).
+  double get ratio => seuil == 0 ? 1 : quantite / seuil;
+
+  String get etat {
+    if (ratio >= 1) return 'OPTIMAL';
+    if (ratio < 0.3) return 'CRITIQUE';
+    if (ratio < 0.45) return 'URGENT';
+    return 'SURVEILLANCE';
+  }
+
+  String formater(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1).replaceAll('.', ',');
+}
+
+/// Lot en fabrication dans le pipeline (étapes 1 à 5).
+class LotAtelier {
+  final String id;
+  final String motif;
+  final String artisan;
+  final int metres;
+  int etape;
+
+  LotAtelier({required this.id, required this.motif, required this.artisan, required this.metres, required this.etape});
 }
 
 class LignePanier {
@@ -95,6 +146,183 @@ class AppState extends ChangeNotifier {
     return sousTotalCaisse;
   }
 
+  // Lots en cours dans le pipeline de fabrication
+  static const List<String> nomsEtapes = ['Prépa', 'Cirage', 'Cuves', 'Séchage', 'Finition'];
+
+  final List<LotAtelier> lots = [
+    LotAtelier(id: '#BTK-2026-042', motif: 'Pagne Océan Bassam', artisan: 'Koffi Aya', metres: 120, etape: 3),
+    LotAtelier(id: '#BTK-2026-043', motif: 'Liane de Bassam (Awa K.)', artisan: 'Yao Kouassi', metres: 40, etape: 2),
+    LotAtelier(id: '#BTK-2026-044', motif: 'Soleil de Sassandra', artisan: 'Fatou Koné', metres: 16, etape: 4),
+    LotAtelier(id: '#BTK-2026-045', motif: 'Terres d’Ivoire & Ocre', artisan: 'Kouamé Brou', metres: 24, etape: 1),
+  ];
+
+  List<LotAtelier> lotsALEtape(int etape) => lots.where((l) => l.etape == etape).toList();
+
+  int _compteurLots = 46;
+
+  /// Ajoute un nouveau lot à l'étape 1 (Prépa) et l'affiche dans le pipeline.
+  LotAtelier lancerLot({required String motif, required String artisan, required int metres}) {
+    final lot = LotAtelier(id: '#BTK-2026-${(_compteurLots++).toString().padLeft(3, '0')}', motif: motif, artisan: artisan, metres: metres, etape: 1);
+    lots.insert(0, lot);
+    activePipelineStep = 1;
+    notifyListeners();
+    return lot;
+  }
+
+  // ---------------------------------------------------------------------------
+  // ATELIERS CLIENTS (réservations, rappels, factures)
+  // ---------------------------------------------------------------------------
+
+  /// Sous-onglet de l'Atelier : 0 = Production, 1 = Ateliers clients.
+  int sousOngletAtelier = 0;
+
+  void setSousOngletAtelier(int i) {
+    sousOngletAtelier = i;
+    notifyListeners();
+  }
+
+  late final List<ReservationAtelier> reservations = _exemplesReservations();
+
+  static List<ReservationAtelier> _exemplesReservations() {
+    final now = DateTime.now();
+    DateTime jour(int decalage, int h, [int m = 0]) => DateTime(now.year, now.month, now.day + decalage, h, m);
+    return [
+      ReservationAtelier(
+        id: 'RES-0001',
+        client: 'Famille Martin (touristes)',
+        telephone: '+33 6 12 34 56 78',
+        debut: jour(1, 10),
+        participants: 4,
+        formule: CatalogueFormules.tampons,
+        source: 'Instagram',
+        statut: StatutReservation.confirmee,
+        acompte: 20000,
+        notes: '2 enfants (8 et 11 ans). Souhaitent repartir avec leur pagne.',
+        materielPrepare: {'Tampons en bois (jeu complet)'},
+      ),
+      ReservationAtelier(
+        id: 'RES-0002',
+        client: 'Groupe Lycée Sainte-Marie',
+        telephone: '07 08 09 10 11',
+        debut: jour(4, 9, 30),
+        participants: 12,
+        formule: CatalogueFormules.tieDye,
+        lieu: 'Plage · Bamboo blanc',
+        source: 'Site vitrine',
+        statut: StatutReservation.demandee,
+        remisePourcent: 10,
+      ),
+      ReservationAtelier(
+        id: 'RES-0003',
+        client: 'Styliste Awa K.',
+        telephone: '+225 07 00 00 00 01',
+        debut: jour(8, 15),
+        participants: 2,
+        formule: CatalogueFormules.peinture,
+        source: 'WhatsApp',
+        statut: StatutReservation.confirmee,
+        acompte: 10000,
+        supplements: [LigneFacture('Pagne 4 yards supplémentaire', 35000)],
+      ),
+    ];
+  }
+
+  List<ReservationAtelier> reservationsDuJour(DateTime d) {
+    final l = reservations.where((r) => r.debut.year == d.year && r.debut.month == d.month && r.debut.day == d.day).toList()
+      ..sort((a, b) => a.debut.compareTo(b.debut));
+    return l;
+  }
+
+  /// Prochain atelier à venir (non annulé, non terminé).
+  ReservationAtelier? get prochainAtelier {
+    final avenir = reservations
+        .where((r) => r.fin.isAfter(DateTime.now()) && r.statut != StatutReservation.annulee && r.statut != StatutReservation.terminee)
+        .toList()
+      ..sort((a, b) => a.debut.compareTo(b.debut));
+    return avenir.isEmpty ? null : avenir.first;
+  }
+
+  int _compteurResa = 4;
+  String nouvelIdReservation() => 'RES-${(_compteurResa++).toString().padLeft(4, '0')}';
+
+  Future<int> enregistrerReservation(ReservationAtelier r) async {
+    if (!reservations.contains(r)) reservations.add(r);
+    notifyListeners();
+    return RappelsService.programmer(r);
+  }
+
+  Future<void> supprimerReservation(ReservationAtelier r) async {
+    reservations.remove(r);
+    notifyListeners();
+    await RappelsService.annuler(r);
+  }
+
+  void majReservation() => notifyListeners();
+
+  /// Fait passer le lot à l'étape suivante ; retourne le nom de la nouvelle étape.
+  String validerEtape(LotAtelier lot) {
+    if (lot.etape < 5) {
+      lot.etape++;
+      activePipelineStep = lot.etape;
+    } else {
+      lots.remove(lot);
+    }
+    notifyListeners();
+    return lot.etape <= 5 ? nomsEtapes[lot.etape - 1] : 'Terminé';
+  }
+
+  // Matières premières (intrants) suivies contre les ruptures
+  final List<MatierePremiere> matieres = [
+    MatierePremiere(
+      id: 'MAT-COTON',
+      nom: 'Tissu Coton Brut',
+      unite: 'yards',
+      seuil: 50,
+      quantite: 12,
+      fournisseur: 'Uniwax · Adjamé',
+      icone: Icons.texture,
+      couleur: const Color(0xFF8D6E63),
+    ),
+    MatierePremiere(
+      id: 'MAT-CIRE',
+      nom: 'Cire d’abeille d’épargne',
+      unite: 'kg',
+      seuil: 8,
+      quantite: 3.5,
+      fournisseur: 'Adjamé / Bassam',
+      icone: Icons.water_drop,
+      couleur: const Color(0xFFE0A100),
+    ),
+    MatierePremiere(
+      id: 'MAT-INDIGO',
+      nom: 'Pigments Indigo Naturel',
+      unite: 'flacons',
+      seuil: 4,
+      quantite: 2,
+      fournisseur: 'Adjamé / Bassam',
+      icone: Icons.palette,
+      couleur: const Color(0xFF283593),
+    ),
+  ];
+
+  /// Remet chaque matière sous le seuil au double de son seuil.
+  int reapprovisionnerTout() {
+    var n = 0;
+    for (final m in matieres) {
+      if (m.ratio < 1) {
+        m.quantite = m.seuil * 2;
+        n++;
+      }
+    }
+    notifyListeners();
+    return n;
+  }
+
+  void enregistrerReception(MatierePremiere m, double quantiteRecue) {
+    m.quantite += quantiteRecue;
+    notifyListeners();
+  }
+
   // Liste des pièces finies du catalogue (Format 4 Yards phare)
   final List<PieceBatik> pieces = [
     PieceBatik(
@@ -105,7 +333,8 @@ class AppState extends ChangeNotifier {
       stock: 14,
       prixUnitaire: 35000,
       statut: 'Optimum',
-      imageUri: AppAssets.pagneBatik,
+      imageUri: AppImages.pontonIndigoOcre,
+      etiquette: 'Bestseller',
     ),
     PieceBatik(
       id: '#BTK-OCR-02',
@@ -115,7 +344,8 @@ class AppState extends ChangeNotifier {
       stock: 5,
       prixUnitaire: 38000,
       statut: 'Seuil bas',
-      imageUri: AppAssets.pagneBatik,
+      imageUri: AppImages.batikOiseaux,
+      etiquette: 'Artisanat',
     ),
     PieceBatik(
       id: '#BTK-SAV-03',
@@ -125,7 +355,8 @@ class AppState extends ChangeNotifier {
       stock: 2,
       prixUnitaire: 42000,
       statut: 'Rupture proche',
-      imageUri: AppAssets.pagneBatik,
+      imageUri: AppImages.tiedyeJauneTurquoise,
+      etiquette: 'Édition',
     ),
     PieceBatik(
       id: '#BTK-PRE-04',
@@ -135,7 +366,8 @@ class AppState extends ChangeNotifier {
       stock: 8,
       prixUnitaire: 55000,
       statut: 'Optimum',
-      imageUri: AppAssets.pagneBatik,
+      imageUri: AppImages.turquoiseMotifs,
+      etiquette: 'Prestige',
     ),
   ];
 }

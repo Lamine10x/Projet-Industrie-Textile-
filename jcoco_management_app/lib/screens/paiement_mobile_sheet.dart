@@ -5,6 +5,7 @@ import '../core/constants/app_colors.dart';
 import '../core/constants/paiement_config.dart';
 import '../services/paiement_mobile_service.dart';
 import '../services/whatsapp_service.dart';
+import '../widgets/jcoco_visuels.dart';
 
 const Color _waveBleu = Color(0xFF1DC3F0);
 const Color _orangeMoney = Color(0xFFFF7900);
@@ -39,7 +40,7 @@ class _PaiementMobileSheet extends StatelessWidget {
   String get _titre => _estWave ? 'Paiement Wave' : 'Paiement Orange Money';
 
   void _snack(BuildContext context, String texte) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
+    afficherNotification(context, texte, erreur: true);
   }
 
   Future<void> _envoyerParWhatsApp(BuildContext context) async {
@@ -197,7 +198,7 @@ class _PaiementMobileSheet extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () async {
                 await Clipboard.setData(const ClipboardData(text: PaiementConfig.orangeMoneyNumero));
-                if (context.mounted) _snack(context, 'Numéro Orange Money copié');
+                if (context.mounted) afficherNotification(context, 'Numéro Orange Money copié');
               },
               icon: const Icon(Icons.copy, size: 16, color: _orangeMoney),
               label: const Text('Copier le n°', style: TextStyle(color: _orangeMoney, fontWeight: FontWeight.bold)),

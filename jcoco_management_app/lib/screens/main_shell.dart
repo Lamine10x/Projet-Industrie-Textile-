@@ -5,6 +5,9 @@ import '../services/whatsapp_service.dart';
 import '../core/utils/initiales.dart';
 import 'auth_screen.dart';
 import 'paiement_mobile_sheet.dart';
+import '../widgets/jcoco_visuels.dart';
+import '../services/rappels_service.dart';
+import 'ateliers_clients.dart';
 
 class MainShell extends StatefulWidget {
   /// Nom complet du gérant connecté (sert aux initiales de la bannière profil).
@@ -29,25 +32,27 @@ class _MainShellState extends State<MainShell> {
     _state.addListener(() {
       if (mounted) setState(() {});
     });
+    // Programme les rappels des ateliers clients déjà enregistrés.
+    for (final r in _state.reservations) {
+      RappelsService.programmer(r);
+    }
   }
 
   // Numéro WhatsApp de la partenaire Styliste Awa K. (donnée de démonstration)
   static const String _numeroAwaK = '+225 07 00 00 00 01';
 
+  // Numéro réel de l'atelier (Achats & Réservations, page Instagram)
+  static const String _numeroAtelier = '+225 01 60 84 53 04';
+
   /// Ouvre WhatsApp vers [numero] et prévient l'utilisateur en cas d'échec.
   Future<void> _ouvrirWhatsApp(String numero, {String message = ''}) async {
-    final messenger = ScaffoldMessenger.of(context);
     if (!WhatsAppService.estValide(numero)) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Numéro WhatsApp invalide. Exemple : 07 88 44 22 10')),
-      );
+      afficherNotification(context, 'Numéro WhatsApp invalide. Exemple : 07 88 44 22 10', erreur: true);
       return;
     }
     final ok = await WhatsAppService.ouvrirConversation(numero, message: message);
-    if (!ok) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text("Impossible d'ouvrir WhatsApp sur ce téléphone.")),
-      );
+    if (!ok && mounted) {
+      afficherNotification(context, "Impossible d'ouvrir WhatsApp sur ce téléphone.", erreur: true);
     }
   }
 
@@ -135,24 +140,16 @@ class _MainShellState extends State<MainShell> {
                   Row(
                     children: [
                       Container(
-                        width: 34,
-                        height: 34,
+                        width: 38,
+                        height: 38,
+                        padding: const EdgeInsets.all(5),
                         decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.secondary.withValues(alpha: 0.35), width: 1.5),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.secondary.withValues(alpha: 0.25), width: 1.2),
+                          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))],
                         ),
-                        child: const Center(
-                          child: Text(
-                            'JC',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 13,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
+                        child: const JcocoLogo(),
                       ),
                       const SizedBox(width: 10),
                       Column(
@@ -235,12 +232,12 @@ class _MainShellState extends State<MainShell> {
       ),
 
       // CORPS MULTI-ONGETS
-      body: IndexedStack(
+      body: PileOngletsAnimee(
         index: _state.activeTab,
         children: [
           _buildDashboardView(),
           _buildStocksView(),
-          _buildAtelierView(),
+          _buildAtelierAvecSousOnglets(),
           _buildCaisseView(),
           _buildVitrineView(),
         ],
@@ -287,10 +284,24 @@ class _MainShellState extends State<MainShell> {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            isActive ? iconActive : iconInactive,
-            color: isActive ? AppColors.secondary : AppColors.onSurfaceVariant,
-            size: 22,
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.symmetric(horizontal: isActive ? 16 : 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: isActive ? AppColors.secondary.withValues(alpha: 0.12) : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: AnimatedScale(
+              scale: isActive ? 1.12 : 1,
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutBack,
+              child: Icon(
+                isActive ? iconActive : iconInactive,
+                color: isActive ? AppColors.secondary : AppColors.onSurfaceVariant,
+                size: 22,
+              ),
+            ),
           ),
           const SizedBox(height: 2),
           Text(
@@ -313,6 +324,51 @@ class _MainShellState extends State<MainShell> {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
+        // Bannière photo de l'atelier
+        ApparitionDecalee(
+          index: 0,
+          child: BannierePhotos(
+            images: AppImages.banniere,
+            hauteur: 180,
+            superposition: Positioned(
+              left: 16,
+              right: 16,
+              bottom: 14,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9)),
+                        child: const JcocoLogo(),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text('J.COCO · ART BATIK', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1.2)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'L’art du batik, l’âme de nos cultures',
+                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, height: 1.15),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text('Créer · Partager · Inspirer — Grand-Bassam', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const ClipRRect(
+          borderRadius: BorderRadius.all(Radius.circular(4)),
+          child: FriseBassam(hauteur: 10),
+        ),
+        const SizedBox(height: 14),
+        _bandeauProchainAtelier(),
         // Carte Salutation & Météo
         Container(
           padding: const EdgeInsets.all(14),
@@ -471,9 +527,7 @@ class _MainShellState extends State<MainShell> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Commande d’urgence émise vers fournisseur Adjamé !')),
-                    );
+                    afficherNotification(context, 'Commande d’urgence émise vers fournisseur Adjamé !');
                   },
                   icon: const Icon(Icons.local_shipping, size: 16),
                   label: const Text('Réapprovisionner fournisseur (Adjamé)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
@@ -815,10 +869,178 @@ class _MainShellState extends State<MainShell> {
   // ==========================================
   // VUE 2 : STOCKS & FORMAT PHARE 4 YARDS
   // ==========================================
+  Color _couleurEtat(String etat) {
+    switch (etat) {
+      case 'CRITIQUE':
+        return AppColors.error;
+      case 'URGENT':
+        return const Color(0xFFF2734B);
+      case 'SURVEILLANCE':
+        return const Color(0xFFE0A100);
+      default:
+        return AppColors.emeraldSuccess;
+    }
+  }
+
+  void _dialogueReception(MatierePremiere m) {
+    final ctrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: Text('Réception · ${m.nom}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(labelText: 'Quantité reçue (${m.unite})', prefixIcon: const Icon(Icons.inventory_2_outlined)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Annuler')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.secondary, foregroundColor: Colors.white),
+            onPressed: () {
+              final q = double.tryParse(ctrl.text.replaceAll(',', '.'));
+              if (q == null || q <= 0) return;
+              Navigator.pop(dCtx);
+              _state.enregistrerReception(m, q);
+              afficherNotification(context, 'Réception enregistrée : +${m.formater(q)} ${m.unite}');
+            },
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _carteMatiere(MatierePremiere m) {
+    final couleur = _couleurEtat(m.etat);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 3))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [m.couleur.withValues(alpha: 0.8), m.couleur]),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(m.icone, color: Colors.white, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: couleur.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
+                      child: Text(m.etat, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: couleur, letterSpacing: 0.4)),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(m.nom, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                    const SizedBox(height: 2),
+                    Text.rich(TextSpan(
+                      style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                      children: [
+                        const TextSpan(text: 'Restant : '),
+                        TextSpan(text: '${m.formater(m.quantite)} ${m.unite}', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.onSurface)),
+                        TextSpan(text: ' (Seuil : ${m.formater(m.seuil)} ${m.unite})'),
+                      ],
+                    )),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: m.ratio.clamp(0.0, 1.0)),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.easeOutCubic,
+              builder: (ctx, v, _) => LinearProgressIndicator(
+                value: v,
+                minHeight: 7,
+                backgroundColor: AppColors.surfaceContainerHigh,
+                valueColor: AlwaysStoppedAnimation(couleur),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: Text('Fournisseur : ${m.fournisseur}', style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant))),
+              GestureDetector(
+                onTap: () => _dialogueReception(m),
+                child: const Text(
+                  'Enregistrer réception',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.secondary,
+                    decoration: TextDecoration.underline,
+                    decorationColor: AppColors.secondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStocksView() {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
+        // En-tête anti-rupture (maquette Figma)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Gestion des Stocks Anti-Rupture', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.primary, height: 1.2)),
+                  SizedBox(height: 4),
+                  Text('Approvisionnements et réserves d’atelier', style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.secondary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () {
+                final n = _state.reapprovisionnerTout();
+                afficherNotification(context, n == 0 ? 'Tous les stocks sont déjà au-dessus du seuil' : 'Tous les stocks réapprovisionnés !');
+              },
+              child: const Text('Tout\nréapprovisionner', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, height: 1.2)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        ..._state.matieres.asMap().entries.map((e) => ApparitionDecalee(index: e.key, child: _carteMatiere(e.value))),
+        const SizedBox(height: 10),
+
         // Carte Métrique de Synthèse (48 pièces · 1 680 000 FCFA)
         Container(
           padding: const EdgeInsets.all(16),
@@ -946,21 +1168,9 @@ class _MainShellState extends State<MainShell> {
           ),
           child: Row(
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryContainer,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.style, color: AppColors.secondaryFixed, size: 20),
-                    SizedBox(height: 2),
-                    Text('4Y', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
-                  ],
-                ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset(p.imageUri, width: 56, height: 56, fit: BoxFit.cover),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1018,6 +1228,112 @@ class _MainShellState extends State<MainShell> {
   // ==========================================
   // VUE 3 : ATELIER & PIPELINE DE FABRICATION
   // ==========================================
+  // Onglet Atelier : Production (pipeline) | Ateliers clients (calendrier)
+  Widget _buildAtelierAvecSousOnglets() {
+    final i = _state.sousOngletAtelier;
+    Widget bouton(int index, IconData icone, String texte) {
+      final sel = i == index;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => _state.setSousOngletAtelier(index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: sel ? AppColors.primary : Colors.transparent,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icone, size: 17, color: sel ? Colors.white : AppColors.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Text(texte, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: sel ? Colors.white : AppColors.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: const Color(0xFFEAE2DA), borderRadius: BorderRadius.circular(16)),
+            child: Row(
+              children: [
+                bouton(0, Icons.factory_outlined, 'Production'),
+                bouton(1, Icons.event_note, 'Ateliers clients'),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 280),
+            child: i == 0
+                ? KeyedSubtree(key: const ValueKey('prod'), child: _buildAtelierView())
+                : KeyedSubtree(key: const ValueKey('clients'), child: AteliersClientsVue(state: _state)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Bandeau du tableau de bord : prochain atelier client dans les 48 h
+  Widget _bandeauProchainAtelier() {
+    final r = _state.prochainAtelier;
+    if (r == null || r.debut.difference(DateTime.now()).inHours > 48) return const SizedBox.shrink();
+    final demain = r.debut.day != DateTime.now().day;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: PressionAnimee(
+        onTap: () {
+          _state.setSousOngletAtelier(1);
+          _state.setActiveTab(2);
+        },
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: const [BoxShadow(color: Color(0x33031636), blurRadius: 12, offset: Offset(0, 4))],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(13)),
+                child: const Icon(Icons.alarm, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${demain ? 'Atelier demain' : 'Atelier aujourd’hui'} à ${r.debut.hour.toString().padLeft(2, '0')}:${r.debut.minute.toString().padLeft(2, '0')}',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
+                    ),
+                    const SizedBox(height: 2),
+                    Text('${r.client} · ${r.participants} pers. · préparation ${(r.avancementPreparation * 100).round()} %',
+                        style: const TextStyle(color: AppColors.primaryFixedDim, fontSize: 11)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: Colors.white70),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildAtelierView() {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1052,13 +1368,23 @@ class _MainShellState extends State<MainShell> {
               const Text('Objectif : 65 pièces', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
               const Text('42 pièces façonnées ce mois · 64% de complétion', style: TextStyle(fontSize: 11, color: AppColors.primaryFixedDim)),
               const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: const LinearProgressIndicator(
-                  value: 0.64,
-                  minHeight: 8,
-                  backgroundColor: Color(0x33000000),
-                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.secondaryContainer),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 0.64),
+                duration: const Duration(milliseconds: 1100),
+                curve: Curves.easeOutCubic,
+                builder: (ctx, v, _) => Container(
+                  height: 8,
+                  decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(6)),
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: v,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(6),
+                        gradient: const LinearGradient(colors: [AppColors.secondary, AppColors.ocreGold]),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
@@ -1098,13 +1424,25 @@ class _MainShellState extends State<MainShell> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _buildPipelineStep(1, '01 · Prépa', 'Tissus Reçus', '6 rouleaux en attente', '6'),
-              _buildPipelineStep(2, '02 · Cirage', 'Cire d’Abeille', 'Motifs à la main', '4'),
-              _buildPipelineStep(3, '03 · Cuves', 'Teinture Indigo', 'Cuves #2 et #3 actives', '3'),
-              _buildPipelineStep(4, '04 · Séchage', 'Déparaffinage', 'Étendoir plein air', '5'),
-              _buildPipelineStep(5, '05 · Fini', 'Stock & 4 Yards', 'Prêt expédition', '24'),
+              _buildPipelineStep(1, '01 · Prépa', 'Tissus Reçus', '6 rouleaux en attente', '${_state.lotsALEtape(1).length}'),
+              _buildPipelineStep(2, '02 · Cirage', 'Cire d’Abeille', 'Motifs à la main', '${_state.lotsALEtape(2).length}'),
+              _buildPipelineStep(3, '03 · Cuves', 'Teinture Indigo', 'Cuves #2 et #3 actives', '${_state.lotsALEtape(3).length}'),
+              _buildPipelineStep(4, '04 · Séchage', 'Déparaffinage', 'Étendoir plein air', '${_state.lotsALEtape(4).length}'),
+              _buildPipelineStep(5, '05 · Finition', 'Calibrage', 'Prêt pour boutique', '${_state.lotsALEtape(5).length}'),
             ],
           ),
+        ),
+
+        const SizedBox(height: 14),
+
+        // LOTS ASSIGNÉS À L'ÉTAPE SÉLECTIONNÉE (maquette Figma)
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          transitionBuilder: (child, anim) => FadeTransition(
+            opacity: anim,
+            child: SlideTransition(position: Tween(begin: const Offset(0.05, 0), end: Offset.zero).animate(anim), child: child),
+          ),
+          child: _carteLotsEtape(_state.activePipelineStep),
         ),
 
         const SizedBox(height: 20),
@@ -1123,11 +1461,88 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  Widget _carteLotsEtape(int etape) {
+    final lots = _state.lotsALEtape(etape);
+    return Container(
+      key: ValueKey('lots-$etape-${lots.length}'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 3))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Lots assignés à l’étape $etape', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: AppColors.secondaryFixed, borderRadius: BorderRadius.circular(10)),
+                child: const Text('Actif aujourd’hui', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFF7B290F))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (lots.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('Aucun lot à cette étape.', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+            ),
+          ...lots.map((lot) => Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: AppColors.surfaceContainerLow, borderRadius: BorderRadius.circular(12)),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(lot.id, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.secondary)),
+                          const SizedBox(height: 2),
+                          Text(lot.motif, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                          const SizedBox(height: 2),
+                          Text('Artisan : ${lot.artisan} (${lot.metres} mètres)', style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () {
+                        final etapeAvant = lot.etape;
+                        _state.validerEtape(lot);
+                        afficherNotification(
+                          context,
+                          etapeAvant >= 5 ? '« ${lot.motif} » terminé, prêt pour la boutique !' : 'Lot passé à l’étape suivante avec succès',
+                        );
+                      },
+                      child: Text(lot.etape >= 5 ? 'Terminer' : 'Valider étape', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ),
+              )),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPipelineStep(int step, String number, String title, String sub, String badge) {
     final isActive = _state.activePipelineStep == step;
     return GestureDetector(
       onTap: () => _state.setActivePipelineStep(step),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
         width: 150,
         height: 100,
         margin: const EdgeInsets.only(right: 8),
@@ -1386,51 +1801,119 @@ class _MainShellState extends State<MainShell> {
 
         const SizedBox(height: 16),
 
-        // Catalogue d'Articles & Ajout Panier
-        ..._state.pieces.map((piece) => Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.grey.shade200),
+        // Catalogue d'Articles (grille 2 colonnes, maquette Figma)
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Articles Disponibles', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
+            Text('Comptoir Bassam', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: _state.pieces.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 0.68,
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.grey.shade300),
+          itemBuilder: (ctx, i) {
+            final piece = _state.pieces[i];
+            return ApparitionDecalee(
+              index: i,
+              child: PressionAnimee(
+                onTap: () => _afficherPhotoPiece(piece),
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: Colors.grey.shade200),
+                    boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 12, offset: Offset(0, 4))],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Hero(
+                              tag: 'photo-${piece.id}',
+                              child: Image.asset(piece.imageUri, fit: BoxFit.cover),
+                            ),
+                            Positioned(
+                              top: 8,
+                              left: 8,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.92),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(piece.etiquette, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                              ),
+                            ),
+                            if (piece.stock <= 5)
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                  decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(8)),
+                                  child: Text('${piece.stock} restant${piece.stock > 1 ? 's' : ''}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(piece.nom, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, height: 1.2, color: AppColors.primary)),
+                            const SizedBox(height: 2),
+                            Text(piece.longueur, style: const TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant)),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text.rich(
+                                    TextSpan(children: [
+                                      TextSpan(text: '${piece.prixUnitaire}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.secondary)),
+                                      const TextSpan(text: ' F', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                                    ]),
+                                  ),
+                                ),
+                                Material(
+                                  color: AppColors.secondary,
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: () {
+                                      _state.ajouterAuPanier(piece);
+                                      afficherNotification(context, '« ${piece.nom} » ajouté au panier');
+                                    },
+                                    child: const SizedBox(width: 34, height: 34, child: Icon(Icons.add, color: Colors.white, size: 20)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: const Icon(Icons.shopping_bag_outlined, color: AppColors.primary, size: 22),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(piece.nom, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary)),
-                    Text('${piece.longueur} · Stock: ${piece.stock} pcs', style: const TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant)),
-                    Text('${piece.prixUnitaire} FCFA', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.secondary)),
-                  ],
-                ),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.secondary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                ),
-                onPressed: () => _state.ajouterAuPanier(piece),
-                child: const Text('+ Ajouter', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
-        )),
+            );
+          },
+        ),
 
         // Panier d'encaissement actif
         if (_state.panier.isNotEmpty) ...[
@@ -1447,7 +1930,10 @@ class _MainShellState extends State<MainShell> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('${_state.panier.length} article(s) au panier', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                    Text('${_state.totalCaisse} FCFA', style: const TextStyle(color: AppColors.secondaryFixed, fontWeight: FontWeight.w900, fontSize: 16)),
+                    PulsationSurChangement(
+                      declencheur: _state.totalCaisse,
+                      child: Text('${_state.totalCaisse} FCFA', style: const TextStyle(color: AppColors.secondaryFixed, fontWeight: FontWeight.w900, fontSize: 16)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -1614,10 +2100,135 @@ class _MainShellState extends State<MainShell> {
   // ==========================================
   // VUE 5 : VITRINE & SITE WEB
   // ==========================================
+  // Photo d'une pièce en grand (avec transition Hero depuis le catalogue)
+  void _afficherPhotoPiece(dynamic piece) {
+    Navigator.of(context).push(PageRouteBuilder(
+      opaque: false,
+      barrierColor: Colors.black87,
+      barrierDismissible: true,
+      transitionDuration: const Duration(milliseconds: 350),
+      pageBuilder: (ctx, anim, _) => FadeTransition(
+        opacity: anim,
+        child: GestureDetector(
+          onTap: () => Navigator.pop(ctx),
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: SafeArea(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Hero(
+                    tag: 'photo-${piece.id}',
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Image.asset(piece.imageUri, fit: BoxFit.contain),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(piece.nom, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text('${piece.longueur} · ${piece.prixUnitaire} FCFA', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+  }
+
   Widget _buildVitrineView() {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
+        // En-tête vitrine : logo + signature + contact réel
+        ApparitionDecalee(
+          index: 0,
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFFFE3CC), Color(0xFFF8C9A8)],
+              ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+                  child: Row(
+                    children: [
+                      const JcocoLogo(taille: 58),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('J.COCO', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF1B1B1B), letterSpacing: 1)),
+                            Text('ART BATIK · GRAND-BASSAM', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.secondary, letterSpacing: 1.4)),
+                            SizedBox(height: 4),
+                            Text('L’art du batik, l’âme de nos cultures', style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Color(0xFF5C3327))),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF25D366),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          onPressed: () => _ouvrirWhatsApp(_numeroAtelier, message: 'Bonjour J.COCO !'),
+                          icon: const Icon(Icons.chat, size: 16),
+                          label: const Text('WhatsApp atelier', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(12)),
+                        child: const Text('@atelier.batik.jcoco', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      ),
+                    ],
+                  ),
+                ),
+                const FriseBassam(hauteur: 12),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text('NOS CRÉATIONS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6)),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: AppImages.galerie.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1,
+          ),
+          itemBuilder: (ctx, i) => ApparitionDecalee(
+            index: i + 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.asset(AppImages.galerie[i], fit: BoxFit.cover),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
         const Text(
           'VITRINE & SITE WEB J.COCO',
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
@@ -1670,7 +2281,7 @@ class _MainShellState extends State<MainShell> {
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ouverture du site web J.COCO...')));
+                        afficherNotification(context, 'Ouverture du site web J.COCO...');
                       },
                       icon: const Icon(Icons.open_in_new, size: 16),
                       label: const Text('VISITER LE SITE WEB', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
@@ -1683,7 +2294,7 @@ class _MainShellState extends State<MainShell> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lien copié dans le presse-papiers !')));
+                      afficherNotification(context, 'Lien copié dans le presse-papiers !');
                     },
                     icon: const Icon(Icons.share, color: AppColors.primary, size: 18),
                   ),
@@ -1763,7 +2374,7 @@ class _MainShellState extends State<MainShell> {
                 trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
                 onTap: () {
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Profil $_nomGerant')));
+                  afficherNotification(context, 'Profil $_nomGerant');
                 },
               ),
               ListTile(
@@ -1776,7 +2387,7 @@ class _MainShellState extends State<MainShell> {
                 trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
                 onTap: () {
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Modification du PIN...')));
+                  afficherNotification(context, 'Modification du PIN...');
                 },
               ),
               ListTile(
@@ -1989,14 +2600,14 @@ class _MainShellState extends State<MainShell> {
                               final longueur = longueurController.text;
                               final artisan = artisanSelectionne!;
                               Navigator.pop(ctx);
-                              _state.setActiveTab(2);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('✅ Lot "$motif" ($longueur yards) lancé par $artisan !'),
-                                  backgroundColor: AppColors.primary,
-                                  duration: const Duration(seconds: 3),
-                                ),
+                              final lot = _state.lancerLot(
+                                motif: motif,
+                                artisan: artisan.split(' · ').first,
+                                metres: ((int.tryParse(longueur) ?? 4) * 0.9144).round(),
                               );
+                              _state.setSousOngletAtelier(0);
+                              _state.setActiveTab(2);
+                              afficherNotification(context, 'Lot ${lot.id} « $motif » lancé à l’étape Prépa');
                             }
                           },
                           icon: const Icon(Icons.rocket_launch, size: 18),
@@ -2087,7 +2698,7 @@ class _MainShellState extends State<MainShell> {
                                   const Text('★ J.COCO ATELIER BATIK ★', style: TextStyle(color: AppColors.secondaryFixed, fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 1.0)),
                                   const SizedBox(height: 2),
                                   const Text("Grand-Bassam, Côte d'Ivoire", style: TextStyle(color: Colors.white70, fontSize: 11)),
-                                  const Text('Tél : +225 07 88 44 22 10', style: TextStyle(color: Colors.white60, fontSize: 10)),
+                                  const Text('Tél : +225 01 60 84 53 04', style: TextStyle(color: Colors.white60, fontSize: 10)),
                                   const SizedBox(height: 10),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
