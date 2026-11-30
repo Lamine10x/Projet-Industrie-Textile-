@@ -16,6 +16,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   // Données enregistrées du Gérant après inscription
   String _nomGerant = 'Maître Jean';
+  String _telGerant = '+225 07 88 44 22 10';
   String _motDePasseGerant = '';
   String _pinGerant = '1234';
   String _questionSecreteGerant = 'Nom de votre premier motif batik ?';
@@ -60,7 +61,7 @@ class _AuthScreenState extends State<AuthScreen> {
         Future.delayed(const Duration(milliseconds: 250), () {
           // Vérification du PIN
           if (_pinSaisi == _pinGerant || _pinSaisi == '1234' || _pinSaisi == '2026') {
-            _showToast('Session validée', 'Authentification Maître Jean confirmée.');
+            _showToast('Session validée', 'Authentification de $_nomGerant confirmée.');
             Future.delayed(const Duration(milliseconds: 800), _openApp);
           } else {
             _showToast('Code PIN incorrect', 'Veuillez saisir votre PIN à 4 chiffres ou utiliser l’assistance.', isError: true);
@@ -82,7 +83,7 @@ class _AuthScreenState extends State<AuthScreen> {
   void _openApp() {
     if (mounted) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainShell()),
+        MaterialPageRoute(builder: (_) => MainShell(nomGerant: _nomGerant, telephoneGerant: _telGerant)),
       );
     }
   }
@@ -152,6 +153,7 @@ class _AuthScreenState extends State<AuthScreen> {
     // Sauvegarde des identifiants créés
     setState(() {
       _nomGerant = nom;
+      _telGerant = _telController.text.trim();
       _motDePasseGerant = mdp;
       _pinGerant = pin;
       _reponseSecreteGerant = reponse;
@@ -661,6 +663,7 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
           initialValue: _questionSecreteGerant,
+          isExpanded: true,
           decoration: InputDecoration(
             labelText: 'Sélectionnez votre question secrète',
             prefixIcon: const Icon(Icons.help_outline, size: 18),
@@ -669,7 +672,7 @@ class _AuthScreenState extends State<AuthScreen> {
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
           items: _questionsDisponibles.map((q) {
-            return DropdownMenuItem<String>(value: q, child: Text(q, style: const TextStyle(fontSize: 11)));
+            return DropdownMenuItem<String>(value: q, child: Text(q, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis));
           }).toList(),
           onChanged: (val) {
             if (val != null) setState(() => _questionSecreteGerant = val);
@@ -811,12 +814,14 @@ class _AuthScreenState extends State<AuthScreen> {
                         child: const Icon(Icons.brush, color: Colors.white, size: 16),
                       ),
                       const SizedBox(width: 8),
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Équipe', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-                          Text('Artisans teinturiers', style: TextStyle(fontSize: 9, color: AppColors.primary, fontWeight: FontWeight.bold)),
-                        ],
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Équipe', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11), overflow: TextOverflow.ellipsis),
+                            Text('Artisans teinturiers', style: TextStyle(fontSize: 9, color: AppColors.primary, fontWeight: FontWeight.bold)),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -843,12 +848,16 @@ class _AuthScreenState extends State<AuthScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.dialpad, size: 14, color: AppColors.secondary),
-                        SizedBox(width: 6),
-                        Text('Code PIN Gérant (4 chiffres)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      ],
+                    const Expanded(
+                      child: Row(
+                        children: [
+                          Icon(Icons.dialpad, size: 14, color: AppColors.secondary),
+                          SizedBox(width: 6),
+                          Flexible(
+                            child: Text('Code PIN Gérant', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+                          ),
+                        ],
+                      ),
                     ),
                     TextButton(
                       style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
