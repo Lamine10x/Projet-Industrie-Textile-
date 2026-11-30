@@ -188,9 +188,19 @@ class ReservationAtelier {
 
   /// Matériel à préparer, calculé selon la formule et le nombre de participants.
   List<String> get listeMateriel => [
-        for (final m in formule.materiel) '${_qte(m.quantite * participants)} ${m.unite} · ${m.nom}',
+        for (final m in formule.materiel) '${_qte(m.quantite * participants)} ${_accorder(m.unite, m.quantite * participants)} · ${m.nom}',
         ...formule.materielCommun,
       ];
+
+  /// Accorde l'unité au pluriel (« 4 pièces », « 2 paires ») ; « kg » reste invariable.
+  static String _accorder(String unite, double q) {
+    if (q < 2) return unite;
+    final mots = unite.split(' ');
+    const invariables = {'kg', 'lot'};
+    if (invariables.contains(mots.first) || mots.first.endsWith('s')) return unite;
+    mots[0] = '${mots.first}s';
+    return mots.join(' ');
+  }
 
   static String _qte(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2).replaceAll('.', ',');
 

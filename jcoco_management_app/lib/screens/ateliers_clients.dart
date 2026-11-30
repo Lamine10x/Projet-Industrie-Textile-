@@ -644,7 +644,7 @@ class _FormulaireReservationState extends State<_FormulaireReservation> {
               Row(
                 children: [
                   Expanded(
-                    child: _BoutonChoix(icone: Icons.event, texte: DateFormat('EEE d MMM yyyy', 'fr_FR').format(_date), onTap: _choisirDate),
+                    child: _BoutonChoix(icone: Icons.event, texte: DateFormat('EEE d MMM', 'fr_FR').format(_date), onTap: _choisirDate),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -654,12 +654,15 @@ class _FormulaireReservationState extends State<_FormulaireReservation> {
               ),
               const SizedBox(height: 10),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE9DED5))),
                 child: Row(
                   children: [
                     iconeChamp(Icons.groups_outlined),
-                    const Expanded(child: Text('Participants', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary))),
+                    const Expanded(
+                      child: Text('Personnes', maxLines: 1, softWrap: false, overflow: TextOverflow.fade,
+                          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
+                    ),
                     IconButton(
                       onPressed: _participants > 1 ? () => setState(() => _participants--) : null,
                       icon: const Icon(Icons.remove_circle_outline),
@@ -1131,12 +1134,15 @@ class _FicheReservationState extends State<_FicheReservation> {
             label: const Text('Ajouter un supplément (pagne, transport…)'),
             style: TextButton.styleFrom(foregroundColor: AppColors.secondary, padding: EdgeInsets.zero),
           ),
-          Row(
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const Text('Remise', style: TextStyle(fontSize: 12.5)),
-              const SizedBox(width: 10),
+              const SizedBox(width: 4),
               ...[0, 10, 20].map((p) => Padding(
-                    padding: const EdgeInsets.only(right: 6),
+                    padding: EdgeInsets.zero,
                     child: ChoiceChip(
                       label: Text(p == 0 ? 'Aucune' : '-$p %'),
                       selected: r.remisePourcent == p,

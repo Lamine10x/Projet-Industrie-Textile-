@@ -14,7 +14,7 @@ void main() {
   group('Matériel', () {
     test('quantités multipliées par le nombre de participants', () {
       final r = resa(participants: 4);
-      expect(r.listeMateriel, contains('4 pièce (2 yards) · Coupon de coton blanc'));
+      expect(r.listeMateriel, contains('4 pièces (2 yards) · Coupon de coton blanc'));
       expect(r.listeMateriel, contains('1 kg · Cire d’abeille')); // 0,25 × 4
       expect(r.listeMateriel, contains('Tampons en bois (jeu complet)'));
     });
