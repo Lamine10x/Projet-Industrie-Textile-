@@ -73,8 +73,19 @@ class DepotAtelier {
     return {for (final l in r) l['id'] as String: l['stock'] as int};
   }
 
-  Future<void> sauverStockPiece(String id, int stock) =>
-      db.insert('pieces', {'id': id, 'stock': stock}, conflictAlgorithm: ConflictAlgorithm.replace);
+  /// Met à jour le seul stock (sans effacer la description de la pièce).
+  Future<void> sauverStockPiece(String id, int stock) async {
+    final n = await db.update('pieces', {'stock': stock}, where: 'id = ?', whereArgs: [id]);
+    if (n == 0) await db.insert('pieces', {'id': id, 'stock': stock});
+  }
+
+  /// Lignes complètes du catalogue, dans l'ordre d'affichage.
+  Future<List<Map<String, Object?>>> lignesPieces() => db.query('pieces', orderBy: 'ordre ASC, rowid ASC');
+
+  Future<void> sauverPiece(Map<String, Object?> ligne) =>
+      db.insert('pieces', ligne, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<void> supprimerPiece(String id) => db.delete('pieces', where: 'id = ?', whereArgs: [id]);
 
   // ---------------------------------------------------------------- matières
   Future<Map<String, double>> quantitesMatieres() async {
@@ -82,8 +93,18 @@ class DepotAtelier {
     return {for (final l in r) l['id'] as String: (l['quantite'] as num).toDouble()};
   }
 
-  Future<void> sauverMatiere(String id, double quantite) =>
-      db.insert('matieres', {'id': id, 'quantite': quantite}, conflictAlgorithm: ConflictAlgorithm.replace);
+  /// Met à jour la seule quantité (sans effacer la description de la matière).
+  Future<void> sauverMatiere(String id, double quantite) async {
+    final n = await db.update('matieres', {'quantite': quantite}, where: 'id = ?', whereArgs: [id]);
+    if (n == 0) await db.insert('matieres', {'id': id, 'quantite': quantite});
+  }
+
+  Future<List<Map<String, Object?>>> lignesMatieres() => db.query('matieres', orderBy: 'ordre ASC, rowid ASC');
+
+  Future<void> sauverMatiereComplete(Map<String, Object?> ligne) =>
+      db.insert('matieres', ligne, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<void> supprimerMatiere(String id) => db.delete('matieres', where: 'id = ?', whereArgs: [id]);
 
   // ---------------------------------------------------------------- lots
   Future<List<LotEnregistre>> chargerLots() async {

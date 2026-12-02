@@ -8,6 +8,11 @@ import 'paiement_mobile_sheet.dart';
 import '../widgets/jcoco_visuels.dart';
 import '../services/rappels_service.dart';
 import 'ateliers_clients.dart';
+import 'catalogue_formulaires.dart';
+import 'statistiques_screen.dart';
+import 'sauvegarde_sheet.dart';
+import 'package:intl/intl.dart';
+import '../models/reservation_atelier.dart';
 import '../data/depot_atelier.dart';
 import '../services/compte_service.dart';
 import '../services/biometrie_service.dart';
@@ -183,6 +188,10 @@ class _MainShellState extends State<MainShell> {
       }
     }
     return total;
+  }
+
+  void _ouvrirStatistiques() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StatistiquesScreen()));
   }
 
   String _fcfa(int v) {
@@ -525,236 +534,34 @@ class _MainShellState extends State<MainShell> {
 
         const SizedBox(height: 18),
 
-        // SECTION ALERTES ANTI-RUPTURE (3 CARTES CRITIQUES)
+        // RÉSUMÉ DU JOUR (calculé à partir des ventes et des réservations)
+        _resumeDuJour(),
+        const SizedBox(height: 18),
+
+        // ALERTES ANTI-RUPTURE (calculées à partir des stocks réels)
+        ..._sectionAlertes(),
+
+        const SizedBox(height: 20),
+
+        // PRODUCTION LIVE (lots du pipeline)
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Row(
               children: [
-                Icon(Icons.warning_amber_rounded, color: AppColors.error, size: 18),
-                SizedBox(width: 6),
-                Text(
-                  'Alertes Anti-Rupture',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
-                ),
-              ],
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.errorContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Text(
-                '3 alertes',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.onErrorContainer),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        // Alerte 1 : Tissu Coton Brut (Rouge critique)
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(16),
-            border: const Border(left: BorderSide(color: AppColors.error, width: 4)),
-            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
-          ),
-          child: Column(
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'CRITIQUE · STOCK ÉPUISÉ SOUS 48H',
-                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.error),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Tissu Coton Brut Uniwax',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primary),
-                        ),
-                        const SizedBox(height: 4),
-                        RichText(
-                          text: const TextSpan(
-                            style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
-                            children: [
-                              TextSpan(text: 'Reste : '),
-                              TextSpan(text: '12 yards ', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.error, fontSize: 13)),
-                              TextSpan(text: '(Seuil sécurité : 50 yards)'),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.error.withValues(alpha: 0.25)),
-                    ),
-                    child: const Icon(Icons.texture, color: AppColors.error, size: 24),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: const LinearProgressIndicator(
-                  value: 0.24,
-                  minHeight: 6,
-                  backgroundColor: AppColors.surfaceContainer,
-                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.error),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                height: 42,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.secondary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () {
-                    afficherNotification(context, 'Commande d’urgence émise vers fournisseur Adjamé !');
-                  },
-                  icon: const Icon(Icons.local_shipping, size: 16),
-                  label: const Text('Réapprovisionner fournisseur (Adjamé)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 10),
-
-        // Alerte 2 : Cire d'abeille (Orange Urgent)
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(16),
-            border: const Border(left: BorderSide(color: AppColors.secondaryContainer, width: 4)),
-            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('URGENT', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.secondary)),
-                    const Text('Cire d’abeille d’épargne', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                    RichText(
-                      text: const TextSpan(
-                        style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
-                        children: [
-                          TextSpan(text: 'Stock : '),
-                          TextSpan(text: '3.5 kg ', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary)),
-                          TextSpan(text: '(Seuil : 8 kg)'),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.secondaryContainer.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.secondaryContainer.withValues(alpha: 0.3)),
-                ),
-                child: const Icon(Icons.water_drop, color: AppColors.secondary, size: 22),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 10),
-
-        // Alerte 3 : Indigo Naturel (Surveillance Ocre)
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(16),
-            border: const Border(left: BorderSide(color: AppColors.tertiaryFixedDim, width: 4)),
-            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('SURVEILLANCE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.tertiary)),
-                    const Text('Pigments Indigo Naturel', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                    RichText(
-                      text: const TextSpan(
-                        style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
-                        children: [
-                          TextSpan(text: 'Stock : '),
-                          TextSpan(text: '2 flacons ', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
-                          TextSpan(text: '(2 cuves max)'),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.tertiaryFixedDim.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.tertiaryFixedDim.withValues(alpha: 0.4)),
-                ),
-                child: const Icon(Icons.palette_outlined, color: AppColors.primary, size: 22),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 20),
-
-        // SECTION : PRODUCTION LIVE DE L'ATELIER (CYCLE BASSAM V4)
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
                 Icon(Icons.water_drop, color: AppColors.primary, size: 18),
                 SizedBox(width: 6),
-                Text(
-                  'Atelier en cours (Live)',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
-                ),
+                Text('Atelier en cours (Live)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
               ],
             ),
-            Text(
-              'Cycle Bassam v4',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary),
+            TextButton(
+              onPressed: () => _state.setActiveTab(2),
+              child: Text('${_state.lots.length} lot${_state.lots.length > 1 ? 's' : ''} →',
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary)),
             ),
           ],
         ),
         const SizedBox(height: 10),
-
-        // Grille 2x2 des métriques opérationnelles
         GridView.count(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -763,10 +570,10 @@ class _MainShellState extends State<MainShell> {
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
           children: [
-            _buildLiveTile('04', 'Lots en cirage', 'Traçage motifs cire chaude', Icons.draw, AppColors.primary),
-            _buildLiveTile('03', 'Cuves actives', '2 Indigo · 1 Ocre latérite', Icons.waves, AppColors.secondary),
-            _buildLiveTile('05', 'Séchage soleil', '5 pièces de 4 yards en cours', Icons.wb_sunny, AppColors.tertiaryFixedDim),
-            _buildLiveTile('14', 'Pièces prêtes', 'Disponibles showroom', Icons.check_circle, AppColors.emeraldSuccess),
+            _buildLiveTile(_deuxChiffres(_state.lotsALEtape(2).length), 'Lots en cirage', _metresEtape(2, 'Traçage motifs cire chaude'), Icons.draw, AppColors.primary),
+            _buildLiveTile(_deuxChiffres(_state.lotsALEtape(3).length), 'En cuve', _metresEtape(3, 'Teinture indigo / ocre'), Icons.waves, AppColors.secondary),
+            _buildLiveTile(_deuxChiffres(_state.lotsALEtape(4).length), 'Séchage soleil', _metresEtape(4, 'Déparaffinage, étendoir'), Icons.wb_sunny, AppColors.tertiaryFixedDim),
+            _buildLiveTile(_deuxChiffres(_state.pieces.fold<int>(0, (t, p) => t + p.stock)), 'Pièces prêtes', '${_state.pieces.where((p) => p.stock > 0).length} modèles en boutique', Icons.check_circle, AppColors.emeraldSuccess),
           ],
         ),
 
@@ -910,6 +717,229 @@ class _MainShellState extends State<MainShell> {
         ),
         const SizedBox(height: 24),
       ],
+    );
+  }
+
+  String _deuxChiffres(int n) => n.toString().padLeft(2, '0');
+
+  String _metresEtape(int etape, String defaut) {
+    final lots = _state.lotsALEtape(etape);
+    if (lots.isEmpty) return defaut;
+    final m = lots.fold<int>(0, (t, l) => t + l.metres);
+    return '$m m · ${lots.map((l) => l.motif).take(2).join(', ')}';
+  }
+
+  Widget _resumeDuJour() {
+    final ventes = _state.ventesDuJour;
+    final pieces = _state.piecesGrosDuJour + _state.piecesDetailDuJour;
+    final ateliers = _state
+        .reservationsDuJour(DateTime.now())
+        .where((r) => r.statut != StatutReservation.annulee)
+        .toList();
+    final personnes = ateliers.fold<int>(0, (t, r) => t + r.participants);
+    Widget chiffre(String valeur, String libelle, IconData icone) => Expanded(
+          child: Column(
+            children: [
+              Icon(icone, size: 18, color: AppColors.secondary),
+              const SizedBox(height: 4),
+              Text(valeur, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary)),
+              Text(libelle, textAlign: TextAlign.center, style: const TextStyle(fontSize: 9.5, color: AppColors.onSurfaceVariant)),
+            ],
+          ),
+        );
+    return PressionAnimee(
+      onTap: () => _ouvrirStatistiques(),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.secondaryFixed),
+          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.today, size: 18, color: AppColors.primary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text('Aujourd’hui · ${DateFormat('EEE d MMM', 'fr_FR').format(DateTime.now())}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                ),
+                const Text('Stats', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.secondary)),
+                const Icon(Icons.chevron_right, size: 18, color: AppColors.secondary),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                chiffre(_fcfa(_state.recetteDuJour), 'FCFA encaissés', Icons.payments_outlined),
+                chiffre('${ventes.length}', 'vente${ventes.length > 1 ? 's' : ''}', Icons.receipt_long_outlined),
+                chiffre('$pieces', 'pièce${pieces > 1 ? 's' : ''} vendue${pieces > 1 ? 's' : ''}', Icons.checkroom_outlined),
+                chiffre('${ateliers.length}', ateliers.isEmpty ? 'atelier client' : 'atelier${ateliers.length > 1 ? 's' : ''} · $personnes pers.', Icons.groups_outlined),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _sectionAlertes() {
+    final matieres = _state.matieres.where((m) => m.etat != 'OPTIMAL').toList()..sort((a, b) => a.ratio.compareTo(b.ratio));
+    final pieces = _state.pieces.where((p) => p.enAlerte).toList()..sort((a, b) => a.stock.compareTo(b.stock));
+    final total = matieres.length + pieces.length;
+    return [
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Icon(total == 0 ? Icons.verified : Icons.warning_amber_rounded, color: total == 0 ? AppColors.emeraldSuccess : AppColors.error, size: 18),
+              const SizedBox(width: 6),
+              const Text('Alertes Anti-Rupture', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
+            ],
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: total == 0 ? AppColors.emeraldSuccess.withValues(alpha: 0.12) : AppColors.errorContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              total == 0 ? 'Tout est OK' : '$total alerte${total > 1 ? 's' : ''}',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: total == 0 ? AppColors.emeraldSuccess : AppColors.onErrorContainer),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      if (total == 0)
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: AppColors.surfaceContainerLowest, borderRadius: BorderRadius.circular(16)),
+          child: const Text('Matières premières et pièces finies au-dessus de leur seuil de sécurité.',
+              style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+        ),
+      ...matieres.map((m) {
+        final c = _couleurEtat(m.etat);
+        return _carteAlerte(
+          couleur: c,
+          niveau: m.etat,
+          titre: m.nom,
+          detail: 'Reste ${m.formater(m.quantite)} ${m.unite} · seuil ${m.formater(m.seuil)} ${m.unite}',
+          icone: m.icone,
+          progression: m.ratio.clamp(0.0, 1.0),
+          action: 'Réceptionner',
+          onAction: () => _dialogueReception(m),
+          sousTitre: m.fournisseur.isEmpty ? null : 'Fournisseur : ${m.fournisseur}',
+        );
+      }),
+      ...pieces.map((p) {
+        final c = p.stock == 0 ? AppColors.error : const Color(0xFFF2734B);
+        return _carteAlerte(
+          couleur: c,
+          niveau: p.etatStock.toUpperCase(),
+          titre: p.nom,
+          detail: p.stock == 0 ? 'Plus aucune pièce en boutique' : 'Plus que ${p.stock} pièce${p.stock > 1 ? 's' : ''} · seuil ${p.seuilAlerte}',
+          icone: Icons.checkroom,
+          progression: p.seuilAlerte == 0 ? 1 : (p.stock / p.seuilAlerte).clamp(0.0, 1.0),
+          action: 'Lancer un lot',
+          onAction: _showNouveauLotModal,
+          image: p.imageUri,
+        );
+      }),
+    ];
+  }
+
+  Widget _carteAlerte({
+    required Color couleur,
+    required String niveau,
+    required String titre,
+    required String detail,
+    required IconData icone,
+    required double progression,
+    required String action,
+    required VoidCallback onAction,
+    String? sousTitre,
+    String? image,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+        border: Border(left: BorderSide(color: couleur, width: 4)),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(niveau, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: couleur, letterSpacing: 0.6)),
+                    const SizedBox(height: 2),
+                    Text(titre, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                    const SizedBox(height: 2),
+                    Text(detail, style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+                    if (sousTitre != null) Text(sousTitre, style: const TextStyle(fontSize: 10, color: AppColors.outline)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (image != null)
+                ClipRRect(borderRadius: BorderRadius.circular(12), child: ImagePiece(image, largeur: 46, hauteur: 46))
+              else
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: couleur.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: couleur.withValues(alpha: 0.25)),
+                  ),
+                  child: Icon(icone, color: couleur, size: 22),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: progression,
+                    minHeight: 6,
+                    backgroundColor: AppColors.surfaceContainer,
+                    valueColor: AlwaysStoppedAnimation<Color>(couleur),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                height: 32,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.secondary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: onAction,
+                  child: Text(action, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -1139,190 +1169,177 @@ class _MainShellState extends State<MainShell> {
           ],
         ),
         const SizedBox(height: 14),
-        ..._state.matieres.asMap().entries.map((e) => ApparitionDecalee(index: e.key, child: _carteMatiere(e.value))),
-        const SizedBox(height: 10),
-
-        // Carte Métrique de Synthèse (48 pièces · 1 680 000 FCFA)
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3))],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.inventory_2, color: AppColors.secondaryFixedDim, size: 16),
-                      SizedBox(width: 6),
-                      Text(
-                        'ATELIER BASSAM · STOCK PRÊT',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primaryFixedDim, letterSpacing: 0.8),
-                      ),
-                    ],
-                  ),
-                  Text('4 Yards Std', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                ],
+        ..._state.matieres.asMap().entries.map((e) => ApparitionDecalee(
+              index: e.key,
+              child: PressionAnimee(
+                onTap: () => ouvrirFormulaireMatiere(context, _state, existante: e.value),
+                child: _carteMatiere(e.value),
               ),
-              const SizedBox(height: 12),
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Row(
-                    children: [
-                      Text('48', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white)),
-                      SizedBox(width: 6),
-                      Text('pièces disponibles', style: TextStyle(color: AppColors.surfaceContainerHighest, fontSize: 11)),
-                    ],
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text('1 680 000', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.secondaryFixed)),
-                      Text('FCFA ESTIMÉS', style: TextStyle(fontSize: 9, color: Colors.white70)),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              // Barre tricolore de santé de stock
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: SizedBox(
-                  height: 6,
-                  child: Row(
-                    children: [
-                      Expanded(flex: 78, child: Container(color: AppColors.secondaryFixedDim)),
-                      Expanded(flex: 15, child: Container(color: AppColors.secondaryContainer)),
-                      Expanded(flex: 7, child: Container(color: AppColors.error)),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('38 Optimum', style: TextStyle(fontSize: 9, color: Colors.white70)),
-                  Text('7 Seuil Bas', style: TextStyle(fontSize: 9, color: Colors.white70)),
-                  Text('3 Ruptures', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppColors.secondaryFixedDim)),
-                ],
-              ),
-            ],
+            )),
+        OutlinedButton.icon(
+          onPressed: () => ouvrirFormulaireMatiere(context, _state),
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('Nouvelle matière première', style: TextStyle(fontWeight: FontWeight.w800)),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.secondary,
+            side: const BorderSide(color: AppColors.secondary, width: 1.3),
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
+        const SizedBox(height: 22),
 
+        // Synthèse des pièces finies (calculée)
+        _syntheseCatalogue(),
         const SizedBox(height: 18),
 
-        // Filtres rapides format phare
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        Row(
+          children: [
+            const Expanded(
+              child: Text('Pièces finies · catalogue', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
+            ),
+            TextButton.icon(
+              onPressed: () => ouvrirFormulairePiece(context, _state),
+              icon: const Icon(Icons.add_circle, color: AppColors.secondary),
+              label: const Text('Ajouter', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.secondary)),
+            ),
+          ],
+        ),
+        const Text('Touchez une pièce pour modifier son prix, son stock ou sa photo.', style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+        const SizedBox(height: 10),
+        if (_state.pieces.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+            child: const Text('Aucune pièce au catalogue. Touchez « Ajouter ».', textAlign: TextAlign.center),
+          ),
+        ..._state.pieces.asMap().entries.map((e) {
+          final p = e.value;
+          final couleur = p.stock == 0 ? AppColors.error : (p.enAlerte ? const Color(0xFFF2734B) : AppColors.emeraldSuccess);
+          return ApparitionDecalee(
+            index: e.key,
+            child: PressionAnimee(
+              onTap: () => ouvrirFormulairePiece(context, _state, existante: p),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.secondary,
-                  borderRadius: BorderRadius.circular(20),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.grey.shade200),
+                  boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 3))],
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Text('Format Phare 4 Yards', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                    SizedBox(width: 4),
-                    Icon(Icons.check, size: 14, color: Colors.white),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              _buildFilterPill('Coton Uniwax'),
-              const SizedBox(width: 8),
-              _buildFilterPill('Grand-Bassam'),
-              const SizedBox(width: 8),
-              _buildFilterPill('Alertes Seuil'),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 18),
-
-        // Liste des pièces finies (4 Yards)
-        const Text(
-          'PIÈCES FINIES EN RAYON (4 YARDS)',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
-        ),
-        const SizedBox(height: 10),
-
-        ..._state.pieces.map((p) => Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.asset(p.imageUri, width: 56, height: 56, fit: BoxFit.cover),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(p.nom, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary)),
-                    Text('${p.longueur} · ${p.motif}', style: const TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant)),
-                    const SizedBox(height: 4),
-                    Text('${p.prixUnitaire} FCFA', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.secondary)),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('${p.stock} pcs', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-                  Container(
-                    margin: const EdgeInsets.only(top: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: p.stock > 5 ? AppColors.emeraldSuccess.withValues(alpha: 0.12) : AppColors.errorContainer,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      p.statut,
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        color: p.stock > 5 ? AppColors.emeraldSuccess : AppColors.error,
+                    ClipRRect(borderRadius: BorderRadius.circular(12), child: ImagePiece(p.imageUri, largeur: 62, hauteur: 62)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p.nom, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppColors.primary)),
+                          Text('${p.longueur}${p.motif.isEmpty ? '' : ' · ${p.motif}'}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 10.5, color: AppColors.onSurfaceVariant)),
+                          const SizedBox(height: 4),
+                          Text('${_fcfa(p.prixUnitaire)} FCFA', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.secondary)),
+                        ],
                       ),
                     ),
-                  ),
-                ],
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('${p.stock} pcs', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(color: couleur.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(7)),
+                          child: Text(p.etatStock, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: couleur)),
+                        ),
+                        const SizedBox(height: 4),
+                        const Icon(Icons.edit_outlined, size: 15, color: AppColors.outline),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
-        )),
+            ),
+          );
+        }),
       ],
     );
   }
 
-  Widget _buildFilterPill(String title) {
+  Widget _syntheseCatalogue() {
+    final pieces = _state.pieces;
+    final total = pieces.fold<int>(0, (t, p) => t + p.stock);
+    final valeur = pieces.fold<int>(0, (t, p) => t + p.stock * p.prixUnitaire);
+    final optimum = pieces.where((p) => !p.enAlerte).length;
+    final bas = pieces.where((p) => p.enAlerte && p.stock > 0).length;
+    final ruptures = pieces.where((p) => p.stock == 0).length;
+    final n = pieces.isEmpty ? 1 : pieces.length;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade300),
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3))],
       ),
-      child: Text(title, style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.inventory_2, color: AppColors.secondaryFixedDim, size: 16),
+              SizedBox(width: 6),
+              Text('BOUTIQUE · STOCK PRÊT À VENDRE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primaryFixedDim, letterSpacing: 0.8)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('$total', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white)),
+              const SizedBox(width: 6),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: Text('pièce${total > 1 ? 's' : ''} en rayon', style: const TextStyle(color: AppColors.surfaceContainerHighest, fontSize: 11)),
+              ),
+              const Spacer(),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(_fcfa(valeur), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.secondaryFixed)),
+                  const Text('FCFA DE VALEUR', style: TextStyle(fontSize: 9, color: Colors.white70)),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              height: 6,
+              child: Row(
+                children: [
+                  if (optimum > 0) Expanded(flex: optimum * 100 ~/ n, child: Container(color: const Color(0xFF34D399))),
+                  if (bas > 0) Expanded(flex: bas * 100 ~/ n, child: Container(color: AppColors.secondaryContainer)),
+                  if (ruptures > 0) Expanded(flex: ruptures * 100 ~/ n, child: Container(color: AppColors.error)),
+                  if (pieces.isEmpty) Expanded(child: Container(color: Colors.white24)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('$optimum optimum', style: const TextStyle(fontSize: 9.5, color: Colors.white70)),
+              Text('$bas seuil bas', style: const TextStyle(fontSize: 9.5, color: Colors.white70)),
+              Text('$ruptures rupture${ruptures > 1 ? 's' : ''}', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: AppColors.secondaryFixedDim)),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -1952,7 +1969,7 @@ class _MainShellState extends State<MainShell> {
                           children: [
                             Hero(
                               tag: 'photo-${piece.id}',
-                              child: Image.asset(piece.imageUri, fit: BoxFit.cover),
+                              child: ImagePiece(piece.imageUri),
                             ),
                             Positioned(
                               top: 8,
@@ -1966,7 +1983,7 @@ class _MainShellState extends State<MainShell> {
                                 child: Text(piece.etiquette, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.primary)),
                               ),
                             ),
-                            if (piece.stock <= 5)
+                            if (piece.enAlerte)
                               Positioned(
                                 top: 8,
                                 right: 8,
@@ -2231,7 +2248,7 @@ class _MainShellState extends State<MainShell> {
                     tag: 'photo-${piece.id}',
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(18),
-                      child: Image.asset(piece.imageUri, fit: BoxFit.contain),
+                      child: ImagePiece(piece.imageUri, fit: BoxFit.contain),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -2423,9 +2440,11 @@ class _MainShellState extends State<MainShell> {
   void _showProfilMenu() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) {
-        return Padding(
+        return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -2531,6 +2550,34 @@ class _MainShellState extends State<MainShell> {
                       );
                     },
                   );
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  width: 36, height: 36,
+                  decoration: BoxDecoration(color: AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.bar_chart_rounded, color: AppColors.primary, size: 20),
+                ),
+                title: const Text('Historique & statistiques', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                subtitle: const Text('Recette, gros / détail, meilleures ventes', style: TextStyle(fontSize: 11)),
+                trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _ouvrirStatistiques();
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  width: 36, height: 36,
+                  decoration: BoxDecoration(color: AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.cloud_upload_outlined, color: AppColors.primary, size: 20),
+                ),
+                title: const Text('Sauvegarde & restauration', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                subtitle: const Text('Envoyer toutes les données sur WhatsApp / Drive', style: TextStyle(fontSize: 11)),
+                trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ouvrirSauvegarde(context);
                 },
               ),
               ListTile(

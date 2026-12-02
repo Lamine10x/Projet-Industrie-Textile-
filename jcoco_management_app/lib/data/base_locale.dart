@@ -3,10 +3,10 @@ import 'package:sqflite/sqflite.dart';
 
 /// Base SQLite locale de l'atelier (hors ligne, sur le téléphone).
 ///
-/// Schéma (version 1) :
+/// Schéma (version 2) :
 /// - meta          : réglages et compteurs (clé / valeur)
-/// - pieces        : stock des pièces finies du catalogue
-/// - matieres      : quantités des matières premières (coton, cire, pigments)
+/// - pieces        : catalogue des pièces finies (nom, prix, stock, photo, seuil)
+/// - matieres      : matières premières (coton, cire, pigments…) et leur stock
 /// - lots          : lots en fabrication dans le pipeline
 /// - reservations  : ateliers clients (rappels, matériel, facture)
 /// - ventes        : ventes de la caisse
@@ -15,7 +15,7 @@ class BaseLocale {
   BaseLocale._();
 
   static const String nomFichier = 'jcoco_atelier.db';
-  static const int version = 1;
+  static const int version = 2;
 
   static Future<Database> ouvrir({DatabaseFactory? fabrique, String? chemin}) async {
     final f = fabrique ?? databaseFactory;
@@ -26,6 +26,9 @@ class BaseLocale {
         version: version,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, v) => creerSchema(db),
+        onUpgrade: (db, ancienne, nouvelle) async {
+          if (ancienne < 2) await migrerVersV2(db);
+        },
       ),
     );
   }
@@ -33,8 +36,19 @@ class BaseLocale {
   static Future<void> creerSchema(Database db) async {
     final b = db.batch();
     b.execute('CREATE TABLE meta (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)');
-    b.execute('CREATE TABLE pieces (id TEXT PRIMARY KEY, stock INTEGER NOT NULL)');
-    b.execute('CREATE TABLE matieres (id TEXT PRIMARY KEY, quantite REAL NOT NULL)');
+    b.execute('''
+      CREATE TABLE pieces (
+        id TEXT PRIMARY KEY,
+        stock INTEGER NOT NULL,
+        nom TEXT, motif TEXT, longueur TEXT, prix INTEGER,
+        etiquette TEXT, image TEXT, seuil INTEGER, ordre INTEGER
+      )''');
+    b.execute('''
+      CREATE TABLE matieres (
+        id TEXT PRIMARY KEY,
+        quantite REAL NOT NULL,
+        nom TEXT, unite TEXT, seuil REAL, fournisseur TEXT, categorie TEXT, ordre INTEGER
+      )''');
     b.execute('''
       CREATE TABLE lots (
         id TEXT PRIMARY KEY,
@@ -85,6 +99,20 @@ class BaseLocale {
         quantite INTEGER NOT NULL,
         prix_unitaire INTEGER NOT NULL
       )''');
+    await b.commit(noResult: true);
+  }
+
+  /// Version 1 → 2 : le catalogue devient modifiable (colonnes descriptives).
+  /// Les lignes existantes gardent leur stock ; les descriptions sont complétées
+  /// au démarrage à partir du catalogue par défaut.
+  static Future<void> migrerVersV2(Database db) async {
+    final b = db.batch();
+    for (final c in ['nom TEXT', 'motif TEXT', 'longueur TEXT', 'prix INTEGER', 'etiquette TEXT', 'image TEXT', 'seuil INTEGER', 'ordre INTEGER']) {
+      b.execute('ALTER TABLE pieces ADD COLUMN $c');
+    }
+    for (final c in ['nom TEXT', 'unite TEXT', 'seuil REAL', 'fournisseur TEXT', 'categorie TEXT', 'ordre INTEGER']) {
+      b.execute('ALTER TABLE matieres ADD COLUMN $c');
+    }
     await b.commit(noResult: true);
   }
 }
