@@ -6,14 +6,14 @@ import '../data/depot_atelier.dart';
 
 class PieceBatik {
   final String id;
-  final String nom;
-  final String motif;
-  final String longueur;
+  String nom;
+  String motif;
+  String longueur;
   int stock;
-  final int prixUnitaire;
-  final String statut;
-  final String imageUri;
-  final String etiquette; // Bestseller, Artisanat, Édition, Couture…
+  int prixUnitaire;
+  String imageUri; // image intégrée (assets/…) ou photo prise avec le téléphone
+  String etiquette; // Bestseller, Artisanat, Édition, Prestige…
+  int seuilAlerte;
 
   PieceBatik({
     required this.id,
@@ -22,21 +22,76 @@ class PieceBatik {
     required this.longueur,
     required this.stock,
     required this.prixUnitaire,
-    required this.statut,
+    String? statut, // conservé pour compatibilité, l'état est calculé
     required this.imageUri,
     this.etiquette = 'Artisanat',
+    this.seuilAlerte = 5,
   });
+
+  bool get photoLocale => !imageUri.startsWith('assets/');
+  bool get enAlerte => stock <= seuilAlerte;
+
+  String get etatStock {
+    if (stock == 0) return 'Rupture';
+    if (stock <= (seuilAlerte / 2).ceil()) return 'Rupture proche';
+    if (stock <= seuilAlerte) return 'Seuil bas';
+    return 'Optimum';
+  }
+
+  /// Nombre de yards de la pièce (« 4 yards » → 4 ; « Rouleau » → 0).
+  int get yards => int.tryParse(longueur.split(' ').first) ?? 0;
+
+  Map<String, Object?> versLigne(int ordre) => {
+        'id': id,
+        'nom': nom,
+        'motif': motif,
+        'longueur': longueur,
+        'prix': prixUnitaire,
+        'stock': stock,
+        'etiquette': etiquette,
+        'image': imageUri,
+        'seuil': seuilAlerte,
+        'ordre': ordre,
+      };
+
+  static PieceBatik depuisLigne(Map<String, Object?> l) => PieceBatik(
+        id: l['id'] as String,
+        nom: l['nom'] as String,
+        motif: (l['motif'] as String?) ?? '',
+        longueur: (l['longueur'] as String?) ?? '4 yards',
+        stock: l['stock'] as int,
+        prixUnitaire: (l['prix'] as int?) ?? 0,
+        imageUri: (l['image'] as String?) ?? AppImages.pontonIndigoOcre,
+        etiquette: (l['etiquette'] as String?) ?? 'Artisanat',
+        seuilAlerte: (l['seuil'] as int?) ?? 5,
+      );
+}
+
+/// Catégories de matières premières (icône et couleur associées).
+class CategorieMatiere {
+  final String id;
+  final String libelle;
+  final IconData icone;
+  final Color couleur;
+  const CategorieMatiere(this.id, this.libelle, this.icone, this.couleur);
+
+  static const tissu = CategorieMatiere('tissu', 'Tissu', Icons.texture, Color(0xFF8D6E63));
+  static const cire = CategorieMatiere('cire', 'Cire', Icons.water_drop, Color(0xFFE0A100));
+  static const pigment = CategorieMatiere('pigment', 'Pigment / teinture', Icons.palette, Color(0xFF283593));
+  static const autre = CategorieMatiere('autre', 'Autre consommable', Icons.inventory_2, Color(0xFF546E7A));
+  static const toutes = [tissu, cire, pigment, autre];
+
+  static CategorieMatiere parId(String? id) => toutes.firstWhere((c) => c.id == id, orElse: () => autre);
 }
 
 /// Matière première suivie contre les ruptures (tissu Uniwax, cire, pigments).
 class MatierePremiere {
   final String id;
-  final String nom;
-  final String unite;
-  final double seuil;
-  final String fournisseur;
-  final IconData icone;
-  final Color couleur;
+  String nom;
+  String unite;
+  double seuil;
+  String fournisseur;
+  String categorie;
   double quantite;
 
   MatierePremiere({
@@ -45,10 +100,33 @@ class MatierePremiere {
     required this.unite,
     required this.seuil,
     required this.fournisseur,
-    required this.icone,
-    required this.couleur,
+    this.categorie = 'autre',
     required this.quantite,
   });
+
+  IconData get icone => CategorieMatiere.parId(categorie).icone;
+  Color get couleur => CategorieMatiere.parId(categorie).couleur;
+
+  Map<String, Object?> versLigne(int ordre) => {
+        'id': id,
+        'nom': nom,
+        'unite': unite,
+        'seuil': seuil,
+        'quantite': quantite,
+        'fournisseur': fournisseur,
+        'categorie': categorie,
+        'ordre': ordre,
+      };
+
+  static MatierePremiere depuisLigne(Map<String, Object?> l) => MatierePremiere(
+        id: l['id'] as String,
+        nom: l['nom'] as String,
+        unite: (l['unite'] as String?) ?? 'unités',
+        seuil: ((l['seuil'] as num?) ?? 1).toDouble(),
+        fournisseur: (l['fournisseur'] as String?) ?? '',
+        categorie: (l['categorie'] as String?) ?? 'autre',
+        quantite: (l['quantite'] as num).toDouble(),
+      );
 
   /// Niveau rapporté au seuil de sécurité (1 = seuil atteint).
   double get ratio => seuil == 0 ? 1 : quantite / seuil;
@@ -92,6 +170,7 @@ class AppState extends ChangeNotifier {
   // PERSISTANCE LOCALE (SQLite)
   // ---------------------------------------------------------------------------
   DepotAtelier? _depot;
+  DepotAtelier? get depot => _depot;
   final List<Vente> ventes = [];
 
   /// Branche la base locale : au premier lancement, enregistre les données
@@ -99,11 +178,11 @@ class AppState extends ChangeNotifier {
   Future<void> brancherDepot(DepotAtelier depot) async {
     _depot = depot;
     if (!await depot.estInitialise()) {
-      for (final p in pieces) {
-        await depot.sauverStockPiece(p.id, p.stock);
+      for (var i = 0; i < pieces.length; i++) {
+        await depot.sauverPiece(pieces[i].versLigne(i));
       }
-      for (final m in matieres) {
-        await depot.sauverMatiere(m.id, m.quantite);
+      for (var i = 0; i < matieres.length; i++) {
+        await depot.sauverMatiereComplete(matieres[i].versLigne(i));
       }
       await _sauverLots();
       for (final r in reservations) {
@@ -113,14 +192,7 @@ class AppState extends ChangeNotifier {
       await depot.ecrireMeta('compteur_resa', '$_compteurResa');
       await depot.marquerInitialise();
     } else {
-      final stocks = await depot.stocksPieces();
-      for (final p in pieces) {
-        p.stock = stocks[p.id] ?? p.stock;
-      }
-      final quantites = await depot.quantitesMatieres();
-      for (final m in matieres) {
-        m.quantite = quantites[m.id] ?? m.quantite;
-      }
+      await _chargerCatalogue(depot);
       lots
         ..clear()
         ..addAll((await depot.chargerLots()).map((l) => LotAtelier(id: l.id, motif: l.motif, artisan: l.artisan, metres: l.metres, etape: l.etape)));
@@ -132,7 +204,88 @@ class AppState extends ChangeNotifier {
     }
     ventes
       ..clear()
-      ..addAll(await depot.chargerVentes(depuis: DateTime.now().subtract(const Duration(days: 90))));
+      ..addAll(await depot.chargerVentes());
+    notifyListeners();
+  }
+
+  /// Recharge pièces et matières. Une ligne sans description (base v1 migrée)
+  /// est complétée avec le catalogue par défaut puis réenregistrée.
+  Future<void> _chargerCatalogue(DepotAtelier depot) async {
+    final defautsPieces = {for (final p in pieces) p.id: p};
+    final lp = await depot.lignesPieces();
+    final nouvellesPieces = <PieceBatik>[];
+    for (final l in lp) {
+      if (l['nom'] != null) {
+        nouvellesPieces.add(PieceBatik.depuisLigne(l));
+      } else if (defautsPieces[l['id']] != null) {
+        nouvellesPieces.add(defautsPieces[l['id']]!..stock = l['stock'] as int);
+      }
+    }
+    pieces
+      ..clear()
+      ..addAll(nouvellesPieces);
+
+    final defautsMatieres = {for (final m in matieres) m.id: m};
+    final lm = await depot.lignesMatieres();
+    final nouvellesMatieres = <MatierePremiere>[];
+    for (final l in lm) {
+      if (l['nom'] != null) {
+        nouvellesMatieres.add(MatierePremiere.depuisLigne(l));
+      } else if (defautsMatieres[l['id']] != null) {
+        nouvellesMatieres.add(defautsMatieres[l['id']]!..quantite = (l['quantite'] as num).toDouble());
+      }
+    }
+    matieres
+      ..clear()
+      ..addAll(nouvellesMatieres);
+
+    // Complète les lignes migrées depuis la version 1.
+    if (lp.any((l) => l['nom'] == null) || lm.any((l) => l['nom'] == null)) {
+      await _sauverCatalogue();
+    }
+  }
+
+  Future<void> _sauverCatalogue() async {
+    final d = _depot;
+    if (d == null) return;
+    for (var i = 0; i < pieces.length; i++) {
+      await d.sauverPiece(pieces[i].versLigne(i));
+    }
+    for (var i = 0; i < matieres.length; i++) {
+      await d.sauverMatiereComplete(matieres[i].versLigne(i));
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // CATALOGUE MODIFIABLE (pièces finies et matières premières)
+  // ---------------------------------------------------------------------------
+
+  String nouvelId(String prefixe) => '$prefixe-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
+
+  void enregistrerPiece(PieceBatik p) {
+    if (!pieces.contains(p)) pieces.add(p);
+    final ordre = pieces.indexOf(p);
+    _persister((d) => d.sauverPiece(p.versLigne(ordre)));
+    notifyListeners();
+  }
+
+  void supprimerPiece(PieceBatik p) {
+    pieces.remove(p);
+    panier.removeWhere((l) => l.piece == p);
+    _persister((d) => d.supprimerPiece(p.id));
+    notifyListeners();
+  }
+
+  void enregistrerMatiere(MatierePremiere m) {
+    if (!matieres.contains(m)) matieres.add(m);
+    final ordre = matieres.indexOf(m);
+    _persister((d) => d.sauverMatiereComplete(m.versLigne(ordre)));
+    notifyListeners();
+  }
+
+  void supprimerMatiere(MatierePremiere m) {
+    matieres.remove(m);
+    _persister((d) => d.supprimerMatiere(m.id));
     notifyListeners();
   }
 
@@ -396,8 +549,7 @@ class AppState extends ChangeNotifier {
       seuil: 50,
       quantite: 12,
       fournisseur: 'Uniwax · Adjamé',
-      icone: Icons.texture,
-      couleur: const Color(0xFF8D6E63),
+      categorie: 'tissu',
     ),
     MatierePremiere(
       id: 'MAT-CIRE',
@@ -406,8 +558,7 @@ class AppState extends ChangeNotifier {
       seuil: 8,
       quantite: 3.5,
       fournisseur: 'Adjamé / Bassam',
-      icone: Icons.water_drop,
-      couleur: const Color(0xFFE0A100),
+      categorie: 'cire',
     ),
     MatierePremiere(
       id: 'MAT-INDIGO',
@@ -416,8 +567,7 @@ class AppState extends ChangeNotifier {
       seuil: 4,
       quantite: 2,
       fournisseur: 'Adjamé / Bassam',
-      icone: Icons.palette,
-      couleur: const Color(0xFF283593),
+      categorie: 'pigment',
     ),
   ];
 

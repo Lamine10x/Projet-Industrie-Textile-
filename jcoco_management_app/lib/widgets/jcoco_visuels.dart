@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -781,4 +782,30 @@ InputDecorationTheme themeChampsJcoco() {
     helperStyle: const TextStyle(fontSize: 11, color: Color(0xFF8C7F78)),
     suffixIconColor: const Color(0xFF8C7F78),
   );
+}
+
+// ---------------------------------------------------------------------------
+// IMAGE D'UNE PIÈCE (intégrée à l'appli ou photo prise avec le téléphone)
+// ---------------------------------------------------------------------------
+
+class ImagePiece extends StatelessWidget {
+  final String chemin;
+  final BoxFit fit;
+  final double? largeur;
+  final double? hauteur;
+  const ImagePiece(this.chemin, {super.key, this.fit = BoxFit.cover, this.largeur, this.hauteur});
+
+  @override
+  Widget build(BuildContext context) {
+    final secours = Container(
+      width: largeur,
+      height: hauteur,
+      color: const Color(0xFFEDE3DA),
+      child: const Icon(Icons.image_not_supported_outlined, color: Color(0xFFA23E18)),
+    );
+    if (chemin.startsWith('assets/')) {
+      return Image.asset(chemin, fit: fit, width: largeur, height: hauteur, errorBuilder: (c, e, s) => secours);
+    }
+    return Image.file(File(chemin), fit: fit, width: largeur, height: hauteur, errorBuilder: (c, e, s) => secours);
+  }
 }
