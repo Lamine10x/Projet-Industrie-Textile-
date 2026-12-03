@@ -202,6 +202,9 @@ class AppState extends ChangeNotifier {
       _compteurLots = int.tryParse(await depot.lireMeta('compteur_lots') ?? '') ?? _compteurLots;
       _compteurResa = int.tryParse(await depot.lireMeta('compteur_resa') ?? '') ?? _compteurResa;
     }
+    tutosVus
+      ..clear()
+      ..addAll((await depot.lireMeta('tutos_vus') ?? '').split(',').where((e) => e.isNotEmpty));
     ventes
       ..clear()
       ..addAll(await depot.chargerVentes());
@@ -290,6 +293,18 @@ class AppState extends ChangeNotifier {
   }
 
   /// Exécute une écriture en base sans bloquer l'interface.
+  // ---------------------------------------------------------------------------
+  // TUTORIELS SUIVIS
+  // ---------------------------------------------------------------------------
+  final Set<String> tutosVus = {};
+
+  void marquerTutoVu(String id) {
+    if (!tutosVus.add(id)) return;
+    final valeur = tutosVus.join(',');
+    _persister((d) => d.ecrireMeta('tutos_vus', valeur));
+    notifyListeners();
+  }
+
   void _persister(Future<void> Function(DepotAtelier d) action) {
     final d = _depot;
     if (d == null) return;

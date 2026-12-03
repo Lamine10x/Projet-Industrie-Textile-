@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import '../core/constants/app_colors.dart';
 import '../services/app_state.dart';
 import '../services/whatsapp_service.dart';
@@ -11,6 +12,9 @@ import 'ateliers_clients.dart';
 import 'catalogue_formulaires.dart';
 import 'statistiques_screen.dart';
 import 'sauvegarde_sheet.dart';
+import '../tutoriels/tutoriels.dart';
+import '../tutoriels/tutoriels_screen.dart';
+import '../tutoriels/visite_guidee.dart';
 import 'package:intl/intl.dart';
 import '../models/reservation_atelier.dart';
 import '../data/depot_atelier.dart';
@@ -190,6 +194,16 @@ class _MainShellState extends State<MainShell> {
     return total;
   }
 
+  Future<void> _ouvrirTutoriels() async {
+    final t = await Navigator.of(context).push<Tutoriel>(MaterialPageRoute(builder: (_) => const TutorielsScreen()));
+    if (t == null || !mounted) return;
+    final termine = await lancerVisite(context, t.etapes());
+    if (termine) {
+      _state.marquerTutoVu(t.id);
+      if (mounted) afficherNotification(context, 'Tutoriel « ${t.titre} » terminé');
+    }
+  }
+
   void _ouvrirStatistiques() {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StatistiquesScreen()));
   }
@@ -308,6 +322,7 @@ class _MainShellState extends State<MainShell> {
                       ),
                       const SizedBox(width: 8),
                       GestureDetector(
+                        key: Reperes.avatar,
                         onTap: () => _showProfilMenu(),
                         child: Container(
                           width: 32,
@@ -388,6 +403,7 @@ class _MainShellState extends State<MainShell> {
   Widget _buildNavItem(int index, IconData iconInactive, IconData iconActive, String label) {
     final isActive = _state.activeTab == index;
     return GestureDetector(
+      key: Reperes.onglets[index],
       behavior: HitTestBehavior.opaque,
       onTap: () => _state.setActiveTab(index),
       child: Column(
@@ -432,6 +448,7 @@ class _MainShellState extends State<MainShell> {
   // ==========================================
   Widget _buildDashboardView() {
     return ListView(
+      scrollCacheExtent: const ScrollCacheExtent.pixels(4000),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
         // Bannière photo de l'atelier
@@ -535,11 +552,11 @@ class _MainShellState extends State<MainShell> {
         const SizedBox(height: 18),
 
         // RÉSUMÉ DU JOUR (calculé à partir des ventes et des réservations)
-        _resumeDuJour(),
+        repere(Reperes.resumeJour, _resumeDuJour()),
         const SizedBox(height: 18),
 
         // ALERTES ANTI-RUPTURE (calculées à partir des stocks réels)
-        ..._sectionAlertes(),
+        repere(Reperes.alertes, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _sectionAlertes())),
 
         const SizedBox(height: 20),
 
@@ -563,6 +580,7 @@ class _MainShellState extends State<MainShell> {
         ),
         const SizedBox(height: 10),
         GridView.count(
+          key: Reperes.live,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           crossAxisCount: 2,
@@ -695,6 +713,7 @@ class _MainShellState extends State<MainShell> {
         ),
         const SizedBox(height: 8),
         Row(
+          key: Reperes.actionsRapides,
           children: [
             Expanded(
               child: _buildThumbAction(Icons.playlist_add, '+ Nouveau lot', AppColors.primary, () {
@@ -1136,6 +1155,7 @@ class _MainShellState extends State<MainShell> {
 
   Widget _buildStocksView() {
     return ListView(
+      scrollCacheExtent: const ScrollCacheExtent.pixels(4000),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
         // En-tête anti-rupture (maquette Figma)
@@ -1154,6 +1174,7 @@ class _MainShellState extends State<MainShell> {
             ),
             const SizedBox(width: 10),
             ElevatedButton(
+              key: Reperes.reappro,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.secondary,
                 foregroundColor: Colors.white,
@@ -1170,6 +1191,7 @@ class _MainShellState extends State<MainShell> {
         ),
         const SizedBox(height: 14),
         ..._state.matieres.asMap().entries.map((e) => ApparitionDecalee(
+              key: e.key == 0 ? Reperes.premiereMatiere : null,
               index: e.key,
               child: PressionAnimee(
                 onTap: () => ouvrirFormulaireMatiere(context, _state, existante: e.value),
@@ -1177,6 +1199,7 @@ class _MainShellState extends State<MainShell> {
               ),
             )),
         OutlinedButton.icon(
+          key: Reperes.nouvelleMatiere,
           onPressed: () => ouvrirFormulaireMatiere(context, _state),
           icon: const Icon(Icons.add, size: 18),
           label: const Text('Nouvelle matière première', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -1190,7 +1213,7 @@ class _MainShellState extends State<MainShell> {
         const SizedBox(height: 22),
 
         // Synthèse des pièces finies (calculée)
-        _syntheseCatalogue(),
+        repere(Reperes.syntheseCatalogue, _syntheseCatalogue()),
         const SizedBox(height: 18),
 
         Row(
@@ -1199,6 +1222,7 @@ class _MainShellState extends State<MainShell> {
               child: Text('Pièces finies · catalogue', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
             ),
             TextButton.icon(
+              key: Reperes.ajouterPiece,
               onPressed: () => ouvrirFormulairePiece(context, _state),
               icon: const Icon(Icons.add_circle, color: AppColors.secondary),
               label: const Text('Ajouter', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.secondary)),
@@ -1217,6 +1241,7 @@ class _MainShellState extends State<MainShell> {
           final p = e.value;
           final couleur = p.stock == 0 ? AppColors.error : (p.enAlerte ? const Color(0xFFF2734B) : AppColors.emeraldSuccess);
           return ApparitionDecalee(
+            key: e.key == 0 ? Reperes.premierePiece : null,
             index: e.key,
             child: PressionAnimee(
               onTap: () => ouvrirFormulairePiece(context, _state, existante: p),
@@ -1380,6 +1405,7 @@ class _MainShellState extends State<MainShell> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Container(
+            key: Reperes.sousOnglets,
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(color: const Color(0xFFEAE2DA), borderRadius: BorderRadius.circular(16)),
             child: Row(
@@ -1454,6 +1480,7 @@ class _MainShellState extends State<MainShell> {
 
   Widget _buildAtelierView() {
     return ListView(
+      scrollCacheExtent: const ScrollCacheExtent.pixels(4000),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
         // Bannière Haute Saison (Jan – Juin)
@@ -1539,6 +1566,7 @@ class _MainShellState extends State<MainShell> {
         const SizedBox(height: 10),
 
         SingleChildScrollView(
+          key: Reperes.pipeline,
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
@@ -1555,6 +1583,7 @@ class _MainShellState extends State<MainShell> {
 
         // LOTS ASSIGNÉS À L'ÉTAPE SÉLECTIONNÉE (maquette Figma)
         AnimatedSwitcher(
+          key: Reperes.lotsEtape,
           duration: const Duration(milliseconds: 300),
           transitionBuilder: (child, anim) => FadeTransition(
             opacity: anim,
@@ -1779,10 +1808,12 @@ class _MainShellState extends State<MainShell> {
   // ==========================================
   Widget _buildCaisseView() {
     return ListView(
+      scrollCacheExtent: const ScrollCacheExtent.pixels(4000),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
-        // Carte Recette du Jour (485 000 FCFA)
+        // Carte Recette du Jour
         Container(
+          key: Reperes.recetteCaisse,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
@@ -1868,6 +1899,7 @@ class _MainShellState extends State<MainShell> {
 
         // Sélecteur de Tarification Hybride (Détail vs Grossistes -25%)
         Container(
+          key: Reperes.regimeTarif,
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: AppColors.surfaceContainerHigh,
@@ -1949,6 +1981,7 @@ class _MainShellState extends State<MainShell> {
           itemBuilder: (ctx, i) {
             final piece = _state.pieces[i];
             return ApparitionDecalee(
+              key: i == 0 ? Reperes.articles : null,
               index: i,
               child: PressionAnimee(
                 onTap: () => _afficherPhotoPiece(piece),
@@ -2266,10 +2299,12 @@ class _MainShellState extends State<MainShell> {
 
   Widget _buildVitrineView() {
     return ListView(
+      scrollCacheExtent: const ScrollCacheExtent.pixels(4000),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
         // En-tête vitrine : logo + signature + contact réel
         ApparitionDecalee(
+          key: Reperes.vitrineEntete,
           index: 0,
           child: Container(
             clipBehavior: Clip.antiAlias,
@@ -2338,6 +2373,7 @@ class _MainShellState extends State<MainShell> {
         const Text('NOS CRÉATIONS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6)),
         const SizedBox(height: 10),
         GridView.builder(
+          key: Reperes.vitrineGalerie,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: AppImages.galerie.length,
@@ -2362,6 +2398,7 @@ class _MainShellState extends State<MainShell> {
         ),
         const SizedBox(height: 12),
         Container(
+          key: Reperes.vitrineSite,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white,
@@ -2504,6 +2541,23 @@ class _MainShellState extends State<MainShell> {
                 onTap: () {
                   Navigator.pop(ctx);
                   afficherNotification(context, 'Profil $_nomGerant');
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  width: 36, height: 36,
+                  decoration: BoxDecoration(color: AppColors.secondaryFixed, borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.school_outlined, color: AppColors.secondary, size: 20),
+                ),
+                title: const Text('Tutoriels', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                subtitle: Text(
+                  '${_state.tutosVus.length} / ${tousLesTutoriels.length} suivis · un guide par fonctionnalité',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _ouvrirTutoriels();
                 },
               ),
               ListTile(
