@@ -12,7 +12,7 @@ Projet réalisé dans le cadre du module **Atelier de Génie Logiciel** (domaine
 2. [Présentation du projet](#2-présentation-du-projet)
 3. [Modélisation & Diagrammes UML](#3-modélisation--diagrammes-uml)
    - [3.1 Diagramme des cas d'utilisation](#31-diagramme-des-cas-dutilisation)
-   - [3.2 Diagramme de classes métier](#32-diagramme-de-classes-métier)
+   - [3.2 Diagramme de classes](#32-diagramme-de-classes)
    - [3.3 Diagramme d'activité global](#33-diagramme-dactivité-global)
    - [3.4 Diagrammes de séquence](#34-diagrammes-de-séquence)
 
@@ -181,7 +181,19 @@ Site de présentation, modifié à la demande du client. Contenu proposé :
 
 # 3. Modélisation & Diagrammes UML
 
-Les diagrammes ci-dessous modélisent fidèlement l'architecture technique, les cas d'utilisation et les flux opérationnels de l'application mobile **J.COCO Atelier Batik**.
+Les diagrammes ci-dessous décrivent l'application telle qu'elle est codée (version de décembre 2026). Les fichiers sources modifiables (draw.io) sont rangés dans le dossier [`Modélisation/`](Modélisation/).
+
+| Diagramme | Fichier draw.io |
+| :--- | :--- |
+| Cas d'utilisation | [`cas-utilisation.drawio`](Modélisation/cas-utilisation.drawio) |
+| Classes | [`classes.drawio`](Modélisation/classes.drawio) |
+| Activité globale | [`diagramme_activite.drawio`](Modélisation/diagramme_activite.drawio) |
+| Séquence : caisse | [`sequence-caisse.drawio`](Modélisation/sequence-caisse.drawio) |
+| Séquence : connexion sécurisée | [`sequence-connexion.drawio`](Modélisation/sequence-connexion.drawio) |
+| Séquence : production | [`sequence-production.drawio`](Modélisation/sequence-production.drawio) |
+| Séquence : stocks et alertes | [`sequence-stocks.drawio`](Modélisation/sequence-stocks.drawio) |
+| Séquence : ateliers clients | [`sequence-ateliers-clients.drawio`](Modélisation/sequence-ateliers-clients.drawio) |
+| Séquence : sauvegarde et restauration | [`sequence-sauvegarde.drawio`](Modélisation/sequence-sauvegarde.drawio) |
 
 ---
 
@@ -190,137 +202,239 @@ Les diagrammes ci-dessous modélisent fidèlement l'architecture technique, les 
 ```mermaid
 flowchart LR
     Gerant(("👤 Gérant"))
+    Client(("👤 Client / touriste"))
+    Mobile(("🏦 Wave / Orange Money"))
 
-    subgraph System["Système J.COCO Atelier"]
-        subgraph P1["Gestion de la production & atelier"]
-            UC1["Créer un lot de batik"]
-            UC2["Suivre les étapes de teinture"]
-            UC3["Mettre à jour l'état de production"]
+    subgraph System["Application J.COCO Atelier"]
+        subgraph P0["Accès & sécurité"]
+            UC01["S'inscrire (compte gérant)"]
+            UC02["Se connecter (PIN ou mot de passe)"]
+            UC03["Se connecter par empreinte"]
+            UC04["Récupérer l'accès (question secrète)"]
+            UC05["Changer le code PIN"]
         end
 
-        subgraph P2["Gestion des stocks & anti-rupture"]
-            UC4["Consulter l'état des stocks"]
-            UC5["Configurer les seuils d'alerte"]
-            UC6["Saisir un réapprovisionnement"]
-            UC7["Déclencher alerte anti-rupture"]
+        subgraph P1["Stocks & catalogue"]
+            UC10["Consulter les stocks"]
+            UC11["Gérer le catalogue des pièces (photo, prix, seuil)"]
+            UC12["Gérer les matières premières"]
+            UC13["Enregistrer une réception"]
+            UC14["Être alerté d'une rupture"]
         end
 
-        subgraph P3["Caisse & ventes directes"]
-            UC8["Effectuer une vente POS"]
-            UC9["Appliquer une remise"]
-            UC10["Enregistrer le paiement (Espèces / Mobile Money)"]
-            UC11["Déduire du stock"]
+        subgraph P2["Production"]
+            UC20["Lancer un lot"]
+            UC21["Faire avancer un lot d'étape"]
         end
 
-        subgraph P4["Suivi des artisans"]
-            UC12["Consulter la présence des artisans via code PIN"]
+        subgraph P3["Ateliers clients"]
+            UC30["Planifier un atelier"]
+            UC31["Préparer le matériel"]
+            UC32["Programmer les rappels"]
+            UC33["Établir la facture"]
+            UC34["Contacter le client sur WhatsApp"]
+        end
+
+        subgraph P4["Caisse"]
+            UC40["Enregistrer une vente"]
+            UC41["Appliquer le tarif gros (-25 %)"]
+            UC42["Encaisser (espèces / Wave / Orange Money)"]
+            UC43["Décrémenter le stock"]
+            UC44["Envoyer le ticket sur WhatsApp"]
+        end
+
+        subgraph P5["Pilotage & données"]
+            UC50["Consulter le tableau de bord"]
+            UC51["Consulter les statistiques"]
+            UC52["Sauvegarder / restaurer les données"]
+            UC53["Suivre un tutoriel"]
         end
     end
 
-    Gerant --- UC1
-    Gerant --- UC2
-    Gerant --- UC3
-    Gerant --- UC4
-    Gerant --- UC5
-    Gerant --- UC6
-    Gerant --- UC8
-    Gerant --- UC12
+    Gerant --- UC01 & UC02 & UC03 & UC04 & UC05
+    Gerant --- UC10 & UC11 & UC12 & UC13
+    Gerant --- UC20 & UC21
+    Gerant --- UC30 & UC31 & UC32 & UC33
+    Gerant --- UC40
+    Gerant --- UC50 & UC51 & UC52 & UC53
 
-    UC7 -.->|«extend»| UC4
-    UC9 -.->|«extend»| UC8
-    UC8 -.->|«include»| UC10
-    UC8 -.->|«include»| UC11
+    UC14 -.->|«extend»| UC10
+    UC13 -.->|«extend»| UC14
+    UC40 -.->|«include»| UC42
+    UC40 -.->|«include»| UC43
+    UC41 -.->|«extend»| UC40
+    UC44 -.->|«extend»| UC40
+    UC34 -.->|«extend»| UC30
+
+    UC42 --- Mobile
+    UC34 --- Client
+    UC44 --- Client
 ```
 
 ---
 
-## 3.2 Diagramme de classes métier
+## 3.2 Diagramme de classes
 
 ```mermaid
 classDiagram
     direction TB
 
-    class Gerant {
-        -int id
-        -String nom
-        -String pinCode
-        +seConnecter(pin: String) boolean
-        +seDeconnecter() void
-        +changerPin(ancien: String, nouveau: String) boolean
-        +creerLot(motif: String) LotBatik
-        +enregistrerVente() Vente
+    class AppState {
+        <<état central>>
+        +List~PieceBatik~ pieces
+        +List~MatierePremiere~ matieres
+        +List~LotAtelier~ lots
+        +List~ReservationAtelier~ reservations
+        +List~Vente~ ventes
+        +List~LignePanier~ panier
+        +String tarifRegime
+        +Set~String~ tutosVus
+        +brancherDepot(depot) void
+        +enregistrerPiece(p) void
+        +enregistrerMatiere(m) void
+        +enregistrerReception(m, quantite) void
+        +lancerLot(motif, artisan, metres) LotAtelier
+        +validerEtape(lot) String
+        +ajouterAuPanier(piece) void
+        +enregistrerVente(mode, telephoneClient) Vente
+        +enregistrerReservation(r) int
+        +marquerTutoVu(id) void
     }
 
-    class LotBatik {
-        -String codeLot
-        -String motif
-        -EtapeProduction etapeActuelle
-        -Date dateDebut
-        +passerEtapeSuivante() void
+    class PieceBatik {
+        +String id
+        +String nom
+        +String motif
+        +String longueur
+        +int stock
+        +int prixUnitaire
+        +String imageUri
+        +int seuilAlerte
+        +enAlerte() bool
+        +etatStock() String
     }
 
-    class Matiere {
-        -int idMatiere
-        -String nom
-        -double quantiteEnStock
-        -double seuilAlerte
-        +estEnRupture() boolean
+    class MatierePremiere {
+        +String id
+        +String nom
+        +String unite
+        +double quantite
+        +double seuil
+        +String fournisseur
+        +String categorie
+        +ratio() double
+        +etat() String
     }
 
-    class AlerteStock {
-        -int idAlerte
-        -NiveauAlerte niveauAlerte
-        -Date dateAlerte
+    class LotAtelier {
+        +String id
+        +String motif
+        +String artisan
+        +int metres
+        +int etape
+    }
+
+    class LignePanier {
+        +int quantite
+        +total() int
     }
 
     class Vente {
-        -int idVente
-        -Date dateVente
-        -double montantTotal
-        -ModePaiement modePaiement
-        +validerPaiement() boolean
+        +String id
+        +DateTime date
+        +int total
+        +String mode
+        +String regime
+        +String telephoneClient
+        +nombrePieces() int
     }
 
     class LigneVente {
-        -int quantite
-        -double prixUnitaire
-        +calculerSousTotal() double
+        +String pieceId
+        +String libelle
+        +int quantite
+        +int prixUnitaire
+        +total() int
     }
 
-    class EtapeProduction {
+    class ReservationAtelier {
+        +String client
+        +String telephone
+        +DateTime debut
+        +int participants
+        +StatutReservation statut
+        +Set~Rappel~ rappels
+        +int acompte
+        +int remisePourcent
+        +total() int
+        +resteAPayer() int
+    }
+
+    class FormuleAtelier {
+        +String id
+        +String nom
+        +int prixParPersonne
+    }
+
+    class LigneFacture {
+        +String libelle
+        +int montant
+    }
+
+    class StatutReservation {
         <<enumeration>>
-        PREPARATION
-        CIRAGE
-        TEINTURE
-        RINCAGE
-        SECHAGE
-        TERMINE
+        demandee
+        confirmee
+        terminee
+        annulee
     }
 
-    class ModePaiement {
+    class Rappel {
         <<enumeration>>
-        ESPECES
-        WAVE
-        ORANGE_MONEY
-        MOOV_MONEY
+        veilleAuSoir
+        deuxHeuresAvant
+        matinMeme
     }
 
-    class NiveauAlerte {
-        <<enumeration>>
-        BAS
-        CRITIQUE
-        RUPTURE
+    class DepotAtelier {
+        <<SQLite>>
+        +sauverPiece(ligne) void
+        +sauverMatiereComplete(ligne) void
+        +sauverLots(lots) void
+        +sauverReservation(r) void
+        +enregistrerVente(v) void
+        +chargerVentes() List~Vente~
     }
 
-    Gerant "1" --> "*" LotBatik : supervise
-    Gerant "1" --> "*" Vente : enregistre
-    LotBatik "*" --> "1..*" Matiere : utilise
+    class CompteService {
+        <<coffre sécurisé>>
+        +inscrire(...) void
+        +verifierPin(pin) ResultatVerification
+        +verifierReponse(reponse) ResultatVerification
+        +reinitialiser(nouveauPin) void
+        +definirBiometrie(active) void
+    }
+
+    class SauvegardeService {
+        +exporterJson(db) String
+        +restaurerJson(db, contenu) void
+    }
+
+    AppState "1" o-- "*" PieceBatik
+    AppState "1" o-- "*" MatierePremiere
+    AppState "1" o-- "*" LotAtelier
+    AppState "1" o-- "*" ReservationAtelier
+    AppState "1" o-- "*" Vente
+    AppState "1" *-- "*" LignePanier : panier
+    LignePanier "*" --> "1" PieceBatik
     Vente "1" *-- "1..*" LigneVente : contient
-    Matiere "1" --> "*" AlerteStock : déclenche
-
-    LotBatik ..> EtapeProduction
-    Vente ..> ModePaiement
-    AlerteStock ..> NiveauAlerte
+    LigneVente "*" ..> "1" PieceBatik : pieceId
+    ReservationAtelier "*" --> "1" FormuleAtelier
+    ReservationAtelier "1" *-- "*" LigneFacture : suppléments
+    ReservationAtelier ..> StatutReservation
+    ReservationAtelier ..> Rappel
+    AppState --> DepotAtelier : persiste
+    SauvegardeService ..> DepotAtelier : exporte / restaure
 ```
 
 ---
@@ -329,129 +443,234 @@ classDiagram
 
 ```mermaid
 flowchart TD
-    Start((● Début)) --> A1["Saisir le code PIN (4 chiffres)"]
-    A1 --> A2{"PIN correct ?"}
-    A2 -- Non --> A1
-    A2 -- Oui --> A3["Afficher le tableau de bord mobile"]
+    Start((● Début)) --> A0{"Compte gérant existant ?"}
+    A0 -- Non --> A1["S'inscrire : nom, WhatsApp, PIN, mot de passe, question secrète"]
+    A1 --> A2
+    A0 -- Oui --> A2{"Mode de connexion"}
+    A2 -- Empreinte activée --> A3["Poser le doigt sur le capteur"]
+    A2 -- Code --> A4["Saisir le PIN ou le mot de passe"]
+    A4 --> A5{"Code correct ?"}
+    A5 -- Non, 5 échecs --> A6["Accès bloqué 1 minute"]
+    A6 --> A4
+    A5 -- Oubli --> A7["Répondre à la question secrète, choisir un nouveau code"]
+    A7 --> A4
+    A3 --> A8
+    A5 -- Oui --> A8["Tableau de bord : résumé du jour, alertes, production"]
 
-    subgraph Production["Production & Atelier"]
-        A3 --> A4["Créer un lot de batik (tissu, motif, métrage)"]
-        A4 --> A5{"Stock tissu Uniwax suffisant ?"}
-        A5 -- Non --> A6["Saisir réapprovisionnement"]
-        A6 --> A4
-        A5 -- Oui --> A7["Déduire tissu et initialiser lot"]
-        A7 --> A8["Étapes : Prépa ➔ Cirage ➔ Teinture Cuves ➔ Déparaffinage ➔ Séchage"]
-        A8 --> A9{"Dernière étape terminée ?"}
-        A9 -- Non --> A8
-        A9 -- Oui --> A10["Ajouter les pièces finies (4 yards) au stock"]
+    A8 --> F{"Activité"}
+
+    subgraph Stocks["Stocks & catalogue"]
+        F -- Stocks --> S1["Consulter matières et pièces"]
+        S1 --> S2{"Sous le seuil ?"}
+        S2 -- Oui --> S3["Alerte sur le tableau de bord"]
+        S3 --> S4["Enregistrer une réception ou lancer un lot"]
+        S2 -- Non --> S5["Modifier le catalogue (photo, prix, seuil)"]
     end
 
-    subgraph Vente["Caisse & Vente POS"]
-        A10 --> A11["Enregistrer une vente (sélection articles)"]
-        A11 --> A12{"Remise applicable ?"}
-        A12 -- Oui --> A13["Appliquer remise dégressive (gros / détail)"]
-        A12 -- Non --> A14["Sélectionner mode de règlement"]
-        A13 --> A14
-        A14 --> A15{"Mode de paiement ?"}
-        A15 -- Mobile Money --> A16["Validation Wave / Orange / Moov Money"]
-        A15 -- Espèces --> A17["Encaissement Cash FCFA & rendu monnaie"]
-        A16 --> A18["Enregistrer vente & déduire stock"]
-        A17 --> A18
-        A18 --> A19["Imprimer / afficher reçu client"]
+    subgraph Production["Production"]
+        F -- Atelier --> P1["Lancer un lot (motif, artisan, métrage)"]
+        P1 --> P2["Prépa ➔ Cirage ➔ Cuves ➔ Séchage ➔ Finition"]
+        P2 --> P3{"Finition validée ?"}
+        P3 -- Non --> P2
+        P3 -- Oui --> P4["Lot retiré du pipeline"]
     end
 
-    subgraph AntiRupture["Contrôle Anti-Rupture"]
-        A19 --> A20{"Stock restant ≤ seuil d'alerte ?"}
-        A20 -- Oui --> A21["🔔 Déclencher alerte anti-rupture & notification"]
-        A20 -- Non --> EndNode((◎ Fin))
-        A21 --> EndNode
+    subgraph Clients["Ateliers clients"]
+        F -- Ateliers clients --> C1["Planifier la réservation (date, personnes, formule)"]
+        C1 --> C2["Programmer les rappels, préparer le matériel"]
+        C2 --> C3["Établir la facture, encaisser l'acompte"]
     end
+
+    subgraph Caisse["Caisse"]
+        F -- Ventes --> V1["Choisir le tarif (détail / gros)"]
+        V1 --> V2["Ajouter les pièces au panier"]
+        V2 --> V3{"Mode de paiement"}
+        V3 -- Espèces --> V5["Enregistrer la vente"]
+        V3 -- Wave / Orange Money --> V4["Lien Wave ou code USSD, confirmation manuelle"]
+        V4 --> V5
+        V5 --> V6["Stock décrémenté et vente sauvegardée"]
+        V6 --> V7["Ticket envoyé au client sur WhatsApp (optionnel)"]
+    end
+
+    S4 --> Fin
+    S5 --> Fin
+    P4 --> Fin
+    C3 --> Fin
+    V7 --> Fin
+    F -- Profil --> D1["Statistiques, sauvegarde, tutoriels"]
+    D1 --> Fin((◎ Fin))
 ```
 
 ---
 
 ## 3.4 Diagrammes de séquence
 
-### 3.4.1 Caisse & Ventes directes (POS)
+### 3.4.1 Caisse & ventes directes
 ```mermaid
 sequenceDiagram
     autonumber
-    actor G as Gérant / Artisan
-    participant POS as Terminal Caisse J.COCO
-    participant V as Module Vente
-    participant S as Gestion des Stocks
+    actor G as Gérant
+    participant C as Écran Caisse
+    participant E as AppState
+    participant P as Wave / Orange Money
+    participant D as DepotAtelier (SQLite)
+    participant W as WhatsApp
 
-    G->>POS: Sélectionne pagnes / articles (longueur 4 yards)
-    POS->>V: Ajoute au panier & calcule montant
-    opt Remise accordée
-        G->>POS: Applique remise (client fidèle / gros)
-        POS->>V: Recalcule total net
+    G->>C: Choisit le tarif (détail / gros)
+    G->>C: Touche « + » sur les pièces
+    C->>E: ajouterAuPanier(piece)
+    E-->>C: Total (-25 % si gros dès 3 pièces)
+    G->>C: Encaisser et choisit le mode
+    alt Wave ou Orange Money
+        C->>P: Ouvre le lien Wave ou compose le code USSD
+        P-->>G: Le client paie sur son téléphone
+        G->>C: Confirme la réception du paiement
     end
-    G->>POS: Valide et choisit paiement (Wave / Orange / Espèces)
-    POS->>V: Enregistre la transaction
-    V->>S: Décrémente automatiquement les quantités
-    S-->>POS: Stock mis à jour
-    POS-->>G: Reçu de vente généré & notification visuelle
+    C->>E: enregistrerVente(mode, telephoneClient)
+    E->>E: Décrémente le stock des pièces
+    E->>D: enregistrerVente(v) et sauverStockPiece()
+    E-->>C: Ticket de caisse
+    opt Numéro du client saisi
+        C->>W: Envoie le ticket au client
+    end
 ```
 
-### 3.4.2 Pointage des artisans par code PIN
+### 3.4.2 Connexion sécurisée
 ```mermaid
 sequenceDiagram
     autonumber
-    actor A as Artisan
-    participant P as Module Pointage PIN
-    participant BD as Registre Présence
     actor G as Gérant
+    participant A as Écran de connexion
+    participant B as BiometrieService
+    participant S as CompteService
+    participant K as Coffre sécurisé (Keystore)
 
-    A->>P: Sélectionne son profil & saisit son PIN (4 chiffres)
-    P->>P: Vérifie validité du code PIN
-    alt PIN valide
-        P->>BD: Enregistre heure arrivée / statut (Présent / Pause)
-        BD-->>P: Confirmation enregistrement
-        P-->>A: Toast de confirmation ("Bienvenue !")
-    else PIN erroné
-        P-->>A: Alerte code incorrect (tentatives limitées)
-        opt Perte de PIN
-            A->>G: Demande réinitialisation par le Gérant
+    alt Empreinte activée
+        A->>B: authentifier()
+        B-->>A: Empreinte reconnue
+    else Code PIN ou mot de passe
+        G->>A: Saisit son code
+        A->>S: verifierPin(pin)
+        S->>K: Lit l'empreinte PBKDF2 du code
+        alt Code correct
+            S-->>A: succès (compteur remis à zéro)
+        else Code erroné
+            S-->>A: échec, essais restants
+            opt 5 échecs
+                S-->>A: Accès bloqué 1 minute
+            end
         end
     end
-```
-
-### 3.4.3 Suivi atelier & cuves de teinture
-```mermaid
-sequenceDiagram
-    autonumber
-    actor A as Teinturier
-    participant AT as Module Atelier
-    participant C as Cuves (Indigo / Ocre / Savane)
-    participant L as Lot de Batik
-
-    A->>AT: Consulte planning et cuves disponibles
-    AT->>C: Vérifie niveau de bain (%) et température
-    C-->>AT: Retour état (Optimal / En préparation)
-    A->>AT: Démarre immersion lot #BTK-2026-xxx
-    AT->>L: Passe statut à "En cours de teinture"
-    A->>AT: Valide temps de bain & oxydation
-    AT->>L: Incrémente étape (➔ Déparaffinage / Lavage)
-```
-
-### 3.4.4 Gestion des stocks & alertes anti-rupture
-```mermaid
-sequenceDiagram
-    autonumber
-    participant S as Module Stocks
-    participant M as Matière (Coton Uniwax / Cire / Pigments)
-    participant N as Système de Notification
-    actor G as Gérant
-
-    S->>M: Évalue quantité restante vs seuil critique
-    alt Quantité ≤ Seuil Alerte
-        M->>N: Déclenche Alerte Anti-Rupture
-        N-->>G: Notification mobile & badge rouge dashboard
-        G->>S: Saisit bon de commande réapprovisionnement Uniwax
-        S->>M: Incrémente stock réceptionné
-        M-->>N: Réinitialise alerte (statut nominal)
+    opt Code oublié
+        G->>A: « PIN / mot de passe oublié ? »
+        A->>S: verifierReponse(reponse)
+        S-->>A: Réponse correcte
+        G->>A: Nouveau code
+        A->>S: reinitialiser(nouveauPin)
+        S->>K: Enregistre le nouveau code chiffré
     end
+    A-->>G: Ouverture du tableau de bord
+```
+
+### 3.4.3 Production : lancer et faire avancer un lot
+```mermaid
+sequenceDiagram
+    autonumber
+    actor G as Gérant
+    participant AT as Écran Atelier
+    participant E as AppState
+    participant D as DepotAtelier (SQLite)
+
+    G->>AT: « + Nouveau lot » : motif, artisan, métrage
+    AT->>E: lancerLot(motif, artisan, metres)
+    E->>D: sauverLots()
+    E-->>AT: Lot créé à l'étape 1 (Prépa)
+    loop Pour chaque étape (Cirage, Cuves, Séchage, Finition)
+        G->>AT: Valide l'étape du lot
+        AT->>E: validerEtape(lot)
+        E->>D: sauverLots()
+        E-->>AT: Lot passé à l'étape suivante
+    end
+    G->>AT: Valide la finition
+    AT->>E: validerEtape(lot)
+    E-->>AT: Lot terminé, retiré du pipeline
+```
+
+### 3.4.4 Stocks & alertes anti-rupture
+```mermaid
+sequenceDiagram
+    autonumber
+    actor G as Gérant
+    participant TB as Tableau de bord
+    participant E as AppState
+    participant M as MatierePremiere / PieceBatik
+    participant D as DepotAtelier (SQLite)
+
+    TB->>E: Lit matières et pièces
+    E->>M: etat() / enAlerte()
+    alt Sous le seuil de sécurité
+        M-->>TB: Carte d'alerte (critique, urgent, surveillance)
+        G->>TB: « Réceptionner »
+        TB->>E: enregistrerReception(matiere, quantite)
+        E->>D: sauverMatiere(id, quantite)
+        E-->>TB: Alerte retirée si le seuil est dépassé
+    else Au-dessus du seuil
+        M-->>TB: « Tout est OK »
+    end
+```
+
+### 3.4.5 Ateliers clients : réservation et rappels
+```mermaid
+sequenceDiagram
+    autonumber
+    actor G as Gérant
+    participant AC as Écran Ateliers clients
+    participant E as AppState
+    participant R as RappelsService
+    participant N as Notifications Android
+    participant W as WhatsApp
+    actor C as Client
+
+    G->>AC: « Nouvel atelier » : client, date, personnes, formule
+    AC->>E: enregistrerReservation(r)
+    E->>R: programmer(r)
+    R->>N: Planifie les rappels (veille, matin, 2 h avant)
+    opt Confirmation au client
+        AC->>W: Message pré-rempli (formule, date, heure)
+        W-->>C: Confirmation de l'atelier
+    end
+    N-->>G: Rappel avant l'arrivée du groupe
+    G->>AC: Coche le matériel préparé, encaisse le solde
+    AC->>E: majReservation(r)
+    opt Facture au client
+        AC->>W: Facture détaillée (numéro, total, reste à payer)
+        W-->>C: Facture reçue
+    end
+```
+
+### 3.4.6 Sauvegarde & restauration
+```mermaid
+sequenceDiagram
+    autonumber
+    actor G as Gérant
+    participant F as Feuille Sauvegarde
+    participant S as SauvegardeService
+    participant D as DepotAtelier (SQLite)
+    participant P as Partage (WhatsApp / Drive)
+
+    G->>F: « Sauvegarder et partager »
+    F->>S: exporterEtPartager()
+    S->>D: Lit toutes les tables et les photos
+    S->>P: Fichier .jcoco (sans le code PIN)
+    S->>D: Date de la dernière sauvegarde
+    Note over G,P: Sur un nouveau téléphone
+    G->>F: « Restaurer depuis un fichier »
+    F->>S: lireResume(contenu)
+    S-->>F: Pièces, ventes, ateliers, photos
+    G->>F: Confirme le remplacement
+    F->>S: restaurer(contenu)
+    S->>D: Remplace les tables (transaction) et réécrit les photos
+    S-->>F: Données rechargées
 ```
 
 ---

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:intl/intl.dart';
 import '../core/constants/app_colors.dart';
 import '../models/reservation_atelier.dart';
 import '../services/app_state.dart';
 import '../services/rappels_service.dart';
+import '../tutoriels/tutoriels.dart';
 import '../services/whatsapp_service.dart';
 import '../widgets/jcoco_visuels.dart';
 
@@ -46,11 +48,12 @@ class _AteliersClientsVueState extends State<AteliersClientsVue> {
     return Stack(
       children: [
         ListView(
+          scrollCacheExtent: const ScrollCacheExtent.pixels(4000),
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
           children: [
             if (prochain != null) _CarteProchainAtelier(r: prochain, onTap: () => ouvrirFicheReservation(context, s, prochain)),
             const SizedBox(height: 14),
-            _calendrier(),
+            repere(Reperes.calendrier, _calendrier()),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -82,6 +85,7 @@ class _AteliersClientsVueState extends State<AteliersClientsVue> {
           right: 16,
           bottom: 16,
           child: FloatingActionButton.extended(
+            key: Reperes.nouvelAtelier,
             heroTag: 'nouvel-atelier',
             backgroundColor: AppColors.secondary,
             foregroundColor: Colors.white,
