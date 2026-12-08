@@ -32,7 +32,7 @@ class JCocoManagementApp extends StatelessWidget {
     );
 
     return MaterialApp(
-      title: 'JCOCO Management APP',
+      title: 'JCOCO APP',
       debugShowCheckedModeBanner: false,
       locale: const Locale('fr', 'FR'),
       supportedLocales: const [Locale('fr', 'FR'), Locale('en')],
@@ -60,7 +60,53 @@ class JCocoManagementApp extends StatelessWidget {
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFFFBF9F5),
           elevation: 0,
+          scrolledUnderElevation: 0,
         ),
+        dialogTheme: DialogThemeData(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          titleTextStyle: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, color: AppColors.primary, fontSize: 19),
+          contentTextStyle: textTheme.bodyMedium?.copyWith(fontSize: 14, height: 1.4, color: AppColors.onSurface),
+        ),
+        bottomSheetTheme: const BottomSheetThemeData(
+          backgroundColor: Color(0xFFFBF9F5),
+          surfaceTintColor: Colors.transparent,
+          showDragHandle: false,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            elevation: 0,
+            textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.primary,
+            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+        ),
+        tooltipTheme: TooltipThemeData(
+          decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
+          textStyle: const TextStyle(color: Colors.white, fontSize: 13),
+        ),
+        pageTransitionsTheme: const PageTransitionsTheme(builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        }),
       ),
       home: const SplashScreen(),
     );

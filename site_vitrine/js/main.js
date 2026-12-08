@@ -33,7 +33,9 @@
   insta.href = "https://www.instagram.com/" + C.instagram + "/";
   insta.textContent = "@" + C.instagram;
   $("#texte-ville").textContent = C.ville;
-  $("#lien-itineraire").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(C.carte);
+  $("#texte-adresse").textContent = C.plusCode;
+  $("#lien-itineraire").href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(C.gps);
+  $("#lien-fiche").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(C.ficheGoogle);
   $("#annee").textContent = new Date().getFullYear();
 
   // ------------------------------------------------ menu téléphone
@@ -275,8 +277,8 @@
   // ------------------------------------------------ carte (chargée à la demande, plus léger)
   $("#charger-carte").addEventListener("click", function () {
     var ifr = document.createElement("iframe");
-    ifr.src = "https://www.google.com/maps?q=" + encodeURIComponent(C.carte) + "&z=14&output=embed";
-    ifr.title = "Carte de Grand-Bassam";
+    ifr.src = "https://www.google.com/maps?q=" + encodeURIComponent(C.gps) + "&z=17&output=embed";
+    ifr.title = "Carte : position de l’atelier J.COCO à Grand-Bassam";
     ifr.loading = "lazy";
     ifr.referrerPolicy = "no-referrer-when-downgrade";
     this.replaceWith(ifr);

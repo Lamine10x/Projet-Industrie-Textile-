@@ -5,7 +5,7 @@
     <!-- Connexion rapide par empreinte digitale -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <application
-        android:label="JCOCO Management APP"
+        android:label="JCOCO APP"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -13,8 +13,11 @@ window.JCOCO = {
 
   instagram: "atelier.batik.jcoco",
   ville: "Grand-Bassam, Côte d’Ivoire",
-  // Recherche utilisée pour la carte et le bouton « Itinéraire ».
-  carte: "Grand-Bassam, Côte d'Ivoire",
+  // Position exacte de l'atelier (fiche Google Maps « Atelier Batik j coco »).
+  // Le Plus Code se lit dans Google Maps, sous l'adresse de la fiche.
+  plusCode: "57VC+M5 Grand-Bassam",
+  gps: "5.194188,-3.729563",
+  ficheGoogle: "Atelier Batik j coco, Grand-Bassam",
 
   // Vidéos Instagram de l'atelier (coller le lien « Copier le lien » d'un reel).
   videos: [

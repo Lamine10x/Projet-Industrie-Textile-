@@ -197,7 +197,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   Text(
                     message,
-                    style: const TextStyle(fontSize: 11, color: Colors.white70),
+                    style: const TextStyle(fontSize: 12, color: Colors.white70),
                   ),
                 ],
               ),
@@ -390,7 +390,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('QUESTION PERSONNELLE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.secondary)),
+                          const Text('QUESTION PERSONNELLE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.secondary)),
                           const SizedBox(height: 4),
                           Text(_questionSecreteGerant, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primary)),
                         ],
@@ -600,7 +600,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 'Manufacture Grand-Bassam',
                                 style: TextStyle(
                                   color: Color(0xFFFFEAD9),
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -630,7 +630,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 Text(
                                   'Connexion',
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                   ),
@@ -658,7 +658,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         : 'Créez votre accès Maître d’Atelier (Mot de passe, code PIN et question secrète).',
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500,
                       shadows: [Shadow(color: Color(0xB3000000), blurRadius: 6)],
                     ),
@@ -796,7 +796,7 @@ class _AuthScreenState extends State<AuthScreen> {
               Expanded(
                 child: Text(
                   'Compte Responsable d’Atelier : ce profil détient les droits d’accès totaux (stocks, cuves, recettes et caisse).',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF78350F), height: 1.3),
+                  style: TextStyle(fontSize: 12, color: Color(0xFF78350F), height: 1.3),
                 ),
               ),
             ],
@@ -805,7 +805,7 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(height: 16),
 
         // 1. Nom & Téléphone
-        const Text('IDENTITÉ DU RESPONSABLE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant)),
+        const Text('IDENTITÉ DU RESPONSABLE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant)),
         const SizedBox(height: 6),
         TextField(
           controller: _nomController,
@@ -827,7 +827,7 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(height: 18),
 
         // 2. Mot de Passe (Caractères)
-        const Text('SÉCURITÉ PRINCIPALE (MOT DE PASSE)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant)),
+        const Text('SÉCURITÉ PRINCIPALE (MOT DE PASSE)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant)),
         const SizedBox(height: 6),
         TextField(
           controller: _passwordRegController,
@@ -847,7 +847,7 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(height: 18),
 
         // 3. Code PIN Atelier (4 chiffres)
-        const Text('DÉVERROUILLAGE NOMADE (CODE PIN 4 CHIFFRES)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant)),
+        const Text('DÉVERROUILLAGE NOMADE (CODE PIN 4 CHIFFRES)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant)),
         const SizedBox(height: 6),
         Row(
           children: [
@@ -892,7 +892,7 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(height: 18),
 
         // 4. Question Secrète Personnelle & Réponse
-        const Text('QUESTION PERSONNELLE DE RÉCUPÉRATION', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant)),
+        const Text('QUESTION PERSONNELLE DE RÉCUPÉRATION', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant)),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
           initialValue: _questionSecreteGerant,
@@ -902,7 +902,7 @@ class _AuthScreenState extends State<AuthScreen> {
             prefixIcon: iconeChamp(Icons.help_outline),
           ),
           items: _questionsDisponibles.map((q) {
-            return DropdownMenuItem<String>(value: q, child: Text(q, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis));
+            return DropdownMenuItem<String>(value: q, child: Text(q, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis));
           }).toList(),
           onChanged: (val) {
             if (val != null) setState(() => _questionSecreteGerant = val);
@@ -951,7 +951,7 @@ class _AuthScreenState extends State<AuthScreen> {
               icon: const Icon(Icons.arrow_back, size: 14, color: AppColors.secondary),
               label: const Text(
                 'Compte déjà existant ? Aller à la connexion',
-                style: TextStyle(color: AppColors.secondary, fontSize: 11, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.secondary, fontSize: 12, fontWeight: FontWeight.bold),
               ),
             ),
           ),
@@ -971,7 +971,7 @@ class _AuthScreenState extends State<AuthScreen> {
         // Sélecteur de profil
         const Text(
           'PROFIL D’ACCÈS À L’ATELIER',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant),
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant),
         ),
         const SizedBox(height: 8),
         Row(
@@ -1005,8 +1005,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(_nomGerant, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            const Text('Gérant / Responsable', style: TextStyle(fontSize: 9, color: AppColors.secondary, fontWeight: FontWeight.bold)),
+                            Text(_nomGerant, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            const Text('Gérant / Responsable', style: TextStyle(fontSize: 10.5, color: AppColors.secondary, fontWeight: FontWeight.bold)),
                           ],
                         ),
                       ),
@@ -1045,8 +1045,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Équipe', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11), overflow: TextOverflow.ellipsis),
-                            Text('Artisans teinturiers', style: TextStyle(fontSize: 9, color: AppColors.primary, fontWeight: FontWeight.bold)),
+                            Text('Équipe', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12), overflow: TextOverflow.ellipsis),
+                            Text('Artisans teinturiers', style: TextStyle(fontSize: 10.5, color: AppColors.primary, fontWeight: FontWeight.bold)),
                           ],
                         ),
                       ),
@@ -1089,7 +1089,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     TextButton(
                       style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
                       onPressed: () => setState(() => _modeConnexionMotDePasse = true),
-                      child: const Text('Utiliser mot de passe', style: TextStyle(fontSize: 10, color: AppColors.primary, fontWeight: FontWeight.bold)),
+                      child: const Text('Utiliser mot de passe', style: TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -1206,7 +1206,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     TextButton(
                       style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
                       onPressed: () => setState(() => _modeConnexionMotDePasse = false),
-                      child: const Text('Utiliser Code PIN', style: TextStyle(fontSize: 10, color: AppColors.secondary, fontWeight: FontWeight.bold)),
+                      child: const Text('Utiliser Code PIN', style: TextStyle(fontSize: 11, color: AppColors.secondary, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -1236,7 +1236,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     onPressed: _handleConnexionParMotDePasse,
-                    child: const Text('VALIDER LE MOT DE PASSE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                    child: const Text('VALIDER LE MOT DE PASSE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                   ),
                 ),
               ],
@@ -1254,14 +1254,14 @@ class _AuthScreenState extends State<AuthScreen> {
               children: [
                 Icon(Icons.check_box, color: AppColors.secondary, size: 16),
                 SizedBox(width: 6),
-                Text('Mémoriser cet appareil', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                Text('Mémoriser cet appareil', style: TextStyle(fontSize: 12, color: Colors.black54)),
               ],
             ),
             GestureDetector(
               onTap: _showRecuperationPinModal,
               child: const Text(
                 'PIN / mot de passe oublié ?',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.secondary),
               ),
             ),
           ],

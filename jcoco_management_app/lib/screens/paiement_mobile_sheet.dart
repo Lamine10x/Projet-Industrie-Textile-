@@ -85,7 +85,7 @@ class _PaiementMobileSheet extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  const Text('MONTANT À ENCAISSER', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant)),
+                  const Text('MONTANT À ENCAISSER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant)),
                   const SizedBox(height: 4),
                   Text('$montant FCFA', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.primary)),
                 ],
@@ -109,7 +109,7 @@ class _PaiementMobileSheet extends StatelessWidget {
             const Text(
               'Vérifiez la réception du paiement (SMS ou application marchande) avant de valider.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+              style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
             SizedBox(
@@ -177,7 +177,7 @@ class _PaiementMobileSheet extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
             children: [
-              CircleAvatar(radius: 11, backgroundColor: _orangeMoney, child: Text(n, style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold))),
+              CircleAvatar(radius: 11, backgroundColor: _orangeMoney, child: Text(n, style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold))),
               const SizedBox(width: 10),
               Expanded(child: Text(texte, style: const TextStyle(fontSize: 12, color: AppColors.onSurface))),
             ],
