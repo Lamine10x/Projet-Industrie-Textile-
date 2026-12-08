@@ -17,6 +17,7 @@ Tout le contenu qui change se trouve dans [`js/config.js`](js/config.js) :
 | :--- | :--- |
 | le numéro WhatsApp | `whatsapp` (chiffres seuls, avec 225) et `whatsappAffiche` |
 | le compte Instagram | `instagram` |
+| la position de l'atelier | `gps` (latitude,longitude), `plusCode` et `ficheGoogle` (nom de la fiche Google Maps) |
 | une création de la galerie | la liste `creations` (titre, détail, photo, catégorie, étiquette) |
 | une formule d'atelier ou son prix | la liste `formules` |
 

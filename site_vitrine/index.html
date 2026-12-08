@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=4">
 
   <script type="application/ld+json">
   {
@@ -28,7 +28,9 @@
     "description": "Atelier de batik : création, vente de pagnes et ateliers découverte.",
     "image": "img/sechage_carres.jpg",
     "telephone": "+225 01 60 84 53 04",
-    "address": { "@type": "PostalAddress", "addressLocality": "Grand-Bassam", "addressCountry": "CI" },
+    "address": { "@type": "PostalAddress", "streetAddress": "57VC+M5", "addressLocality": "Grand-Bassam", "addressCountry": "CI" },
+    "geo": { "@type": "GeoCoordinates", "latitude": 5.194188, "longitude": -3.729563 },
+    "hasMap": "https://www.google.com/maps/search/?api=1&query=Atelier+Batik+j+coco%2C+Grand-Bassam",
     "sameAs": ["https://www.instagram.com/atelier.batik.jcoco/"]
   }
   </script>
@@ -244,11 +246,12 @@
         <div>
           <p class="surtitre surtitre--sombre">Nous trouver</p>
           <h2 id="titre-contact">Venez à l’atelier</h2>
-          <p class="intro">À Grand-Bassam, à environ 40 km d’Abidjan. Écrivez-nous sur WhatsApp avant de venir : nous vous envoyons la position exacte.</p>
+          <p class="intro">À Grand-Bassam, à environ 40 km d’Abidjan. Le bouton « Itinéraire » vous guide jusqu’à la porte de l’atelier. Ouvert jusqu’à 17 h : un petit message WhatsApp avant de venir, et nous vous attendons.</p>
           <ul class="contacts">
-            <li><span class="contacts__etiquette">WhatsApp</span><a data-wa="Bonjour J.COCO, je souhaite venir à l’atelier. Pouvez-vous m’envoyer la position ?" href="#" id="lien-tel"></a></li>
+            <li><span class="contacts__etiquette">WhatsApp</span><a data-wa="Bonjour J.COCO, je souhaite venir à l’atelier. Êtes-vous ouverts aujourd’hui ?" href="#" id="lien-tel"></a></li>
             <li><span class="contacts__etiquette">Instagram</span><a id="lien-insta" href="#" target="_blank" rel="noopener"></a></li>
             <li><span class="contacts__etiquette">Ville</span><span id="texte-ville"></span></li>
+            <li><span class="contacts__etiquette">Adresse</span><a id="lien-fiche" href="#" target="_blank" rel="noopener"><span id="texte-adresse"></span> · fiche Google ★ 4,9</a></li>
           </ul>
           <a class="bouton" id="lien-itineraire" href="#" target="_blank" rel="noopener">Itinéraire</a>
         </div>
@@ -290,7 +293,7 @@
     <button class="zoom__nav zoom__nav--suiv" id="zoom-suiv" aria-label="Photo suivante">›</button>
   </dialog>
 
-  <script src="js/config.js?v=3"></script>
-  <script src="js/main.js?v=3"></script>
+  <script src="js/config.js?v=4"></script>
+  <script src="js/main.js?v=4"></script>
 </body>
 </html>
