@@ -60,7 +60,7 @@ class _AteliersClientsVueState extends State<AteliersClientsVue> {
                 Expanded(
                   child: Text(_jourLong(_jour), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
                 ),
-                Text('${duJour.length} atelier${duJour.length > 1 ? 's' : ''}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                Text('${duJour.length} atelier${duJour.length > 1 ? 's' : ''}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary)),
               ],
             ),
             const SizedBox(height: 10),
@@ -115,7 +115,7 @@ class _AteliersClientsVueState extends State<AteliersClientsVue> {
             const SizedBox(height: 8),
             const Text('Aucun atelier ce jour-là', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
             const SizedBox(height: 2),
-            const Text('Touchez « Nouvel atelier » pour ajouter une réservation.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+            const Text('Touchez « Nouvel atelier » pour ajouter une réservation.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
           ],
         ),
       );
@@ -168,7 +168,7 @@ class _AteliersClientsVueState extends State<AteliersClientsVue> {
               children: ['L', 'M', 'M', 'J', 'V', 'S', 'D']
                   .map((j) => Expanded(
                         child: Center(
-                          child: Text(j, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.onSurfaceVariant)),
+                          child: Text(j, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.onSurfaceVariant)),
                         ),
                       ))
                   .toList(),
@@ -286,12 +286,17 @@ class _CarteProchainAtelier extends StatelessWidget {
               children: [
                 const Icon(Icons.notifications_active, color: Color(0xFFFFDBCF), size: 16),
                 const SizedBox(width: 6),
-                const Text('PROCHAIN ATELIER CLIENT', style: TextStyle(color: Color(0xFFFFDBCF), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
-                const Spacer(),
+                const Expanded(
+                  child: Text('PROCHAIN ATELIER CLIENT',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Color(0xFFFFDBCF), fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.6)),
+                ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
-                  child: Text(_dans(), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                  child: Text(_dans(), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
                 ),
               ],
             ),
@@ -303,7 +308,7 @@ class _CarteProchainAtelier extends StatelessWidget {
             const SizedBox(height: 12),
             Row(
               children: [
-                const Text('Préparation', style: TextStyle(color: Color(0xFFFDE8DF), fontSize: 10.5)),
+                const Text('Préparation', style: TextStyle(color: Color(0xFFFDE8DF), fontSize: 11.5)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: ClipRRect(
@@ -317,7 +322,7 @@ class _CarteProchainAtelier extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text('${(prep * 100).round()} %', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                Text('${(prep * 100).round()} %', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
               ],
             ),
           ],
@@ -364,7 +369,7 @@ class _CarteReservation extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(_heure(r.debut), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.primary)),
-                    Text(_heure(r.fin), style: const TextStyle(fontSize: 10.5, color: AppColors.onSurfaceVariant)),
+                    Text(_heure(r.fin), style: const TextStyle(fontSize: 11.5, color: AppColors.onSurfaceVariant)),
                   ],
                 ),
               ),
@@ -385,17 +390,17 @@ class _CarteReservation extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 3),
-                      Text('${r.formule.nom} · ${r.participants} pers.', style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+                      Text('${r.formule.nom} · ${r.participants} pers.', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                       const SizedBox(height: 6),
                       Row(
                         children: [
                           Icon(Icons.inventory_2_outlined, size: 13, color: r.avancementPreparation == 1 ? AppColors.emeraldSuccess : AppColors.outline),
                           const SizedBox(width: 3),
-                          Text('${(r.avancementPreparation * 100).round()} %', style: const TextStyle(fontSize: 10.5, color: AppColors.onSurfaceVariant)),
+                          Text('${(r.avancementPreparation * 100).round()} %', style: const TextStyle(fontSize: 11.5, color: AppColors.onSurfaceVariant)),
                           const SizedBox(width: 10),
                           Icon(Icons.receipt_long, size: 13, color: r.estSolde ? AppColors.emeraldSuccess : AppColors.outline),
                           const SizedBox(width: 3),
-                          Text(r.estSolde ? 'Soldé' : 'Reste ${_fcfa(r.resteAPayer)}', style: const TextStyle(fontSize: 10.5, color: AppColors.onSurfaceVariant)),
+                          Text(r.estSolde ? 'Soldé' : 'Reste ${_fcfa(r.resteAPayer)}', style: const TextStyle(fontSize: 11.5, color: AppColors.onSurfaceVariant)),
                           if (r.rappels.isNotEmpty) ...[
                             const SizedBox(width: 10),
                             const Icon(Icons.alarm, size: 13, color: AppColors.secondary),
@@ -425,7 +430,7 @@ class _Pastille extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(color: couleur.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(8)),
-        child: Text(texte, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: couleur)),
+        child: Text(texte, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: couleur)),
       );
 }
 
@@ -540,7 +545,7 @@ class _FormulaireReservationState extends State<_FormulaireReservation> {
 
   Widget _titreSection(String t) => Padding(
         padding: const EdgeInsets.only(top: 16, bottom: 8),
-        child: Text(t, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.7, color: AppColors.onSurfaceVariant)),
+        child: Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.7, color: AppColors.onSurfaceVariant)),
       );
 
   @override
@@ -632,7 +637,7 @@ class _FormulaireReservationState extends State<_FormulaireReservation> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(f.nom, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppColors.primary)),
-                                Text('${f.duree.inHours} h · ${_fcfa(f.prixParPersonne)} / pers.', style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+                                Text('${f.duree.inHours} h · ${_fcfa(f.prixParPersonne)} / pers.', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                               ],
                             ),
                           ),
@@ -850,7 +855,7 @@ class _FicheReservationState extends State<_FicheReservation> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-                      child: Text(r.statut.libelle, style: TextStyle(color: r.statut.couleur, fontWeight: FontWeight.w900, fontSize: 11)),
+                      child: Text(r.statut.libelle, style: TextStyle(color: r.statut.couleur, fontWeight: FontWeight.w900, fontSize: 12)),
                     ),
                   ],
                 ),
@@ -1000,7 +1005,7 @@ class _FicheReservationState extends State<_FicheReservation> {
             ),
           ),
           const SizedBox(height: 6),
-          Text('Calculé pour ${r.participants} participants · ${r.formule.nom}', style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+          Text('Calculé pour ${r.participants} participants · ${r.formule.nom}', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
           const SizedBox(height: 4),
           ...liste.map((m) {
             final ok = r.materielPrepare.contains(m);
@@ -1064,7 +1069,7 @@ class _FicheReservationState extends State<_FicheReservation> {
         children: [
           const Text('Rappels programmés', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.primary)),
           const SizedBox(height: 4),
-          const Text('Le téléphone vous prévient, même si l’appli est fermée.', style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+          const Text('Le téléphone vous prévient, même si l’appli est fermée.', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
           const SizedBox(height: 8),
           ...Rappel.values.map((rp) {
             final actif = r.rappels.contains(rp);
@@ -1077,7 +1082,7 @@ class _FicheReservationState extends State<_FicheReservation> {
               title: Text(rp.libelle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               subtitle: Text(
                 passe ? 'Moment déjà passé' : DateFormat('EEEE d MMM · HH:mm', 'fr_FR').format(quand),
-                style: TextStyle(fontSize: 11, color: passe ? AppColors.outline : AppColors.onSurfaceVariant),
+                style: TextStyle(fontSize: 12, color: passe ? AppColors.outline : AppColors.onSurfaceVariant),
               ),
               secondary: Icon(Icons.alarm, color: actif && !passe ? AppColors.secondary : AppColors.outline),
               onChanged: (v) async {
@@ -1114,7 +1119,7 @@ class _FicheReservationState extends State<_FicheReservation> {
               const JcocoLogo(taille: 30),
               const SizedBox(width: 8),
               const Expanded(child: Text('Facture atelier', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: AppColors.primary))),
-              Text(r.numeroFacture, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.secondary)),
+              Text(r.numeroFacture, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.secondary)),
             ],
           ),
           const Divider(height: 20),
@@ -1157,7 +1162,7 @@ class _FicheReservationState extends State<_FicheReservation> {
                       selectedColor: AppColors.primary,
                       showCheckmark: false,
                       visualDensity: VisualDensity.compact,
-                      labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: r.remisePourcent == p ? Colors.white : AppColors.primary),
+                      labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: r.remisePourcent == p ? Colors.white : AppColors.primary),
                     ),
                   )),
             ],
@@ -1401,7 +1406,7 @@ class _Action extends StatelessWidget {
             children: [
               Icon(icone, color: couleur, size: 20),
               const SizedBox(height: 4),
-              Text(texte, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary)),
+              Text(texte, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
             ],
           ),
         ),

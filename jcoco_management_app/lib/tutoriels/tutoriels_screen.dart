@@ -27,7 +27,10 @@ class TutorielsScreen extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF1A2B4C), Color(0xFF031636)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(22),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -39,7 +42,7 @@ class TutorielsScreen extends StatelessWidget {
                 const SizedBox(height: 6),
                 const Text(
                   'Chaque tutoriel vous montre directement sur l’écran où toucher. Vous pouvez les revoir quand vous voulez.',
-                  style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
+                  style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
                 ),
                 const SizedBox(height: 12),
                 ClipRRect(
@@ -87,9 +90,9 @@ class TutorielsScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(t.titre, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.primary)),
+                              Text(t.titre, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
                               const SizedBox(height: 2),
-                              Text('${t.resume} · $n étapes', style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+                              Text('${t.resume} · $n étapes', style: const TextStyle(fontSize: 12.5, color: AppColors.onSurfaceVariant)),
                             ],
                           ),
                         ),
@@ -97,7 +100,7 @@ class TutorielsScreen extends StatelessWidget {
                         vu
                             ? const Column(mainAxisSize: MainAxisSize.min, children: [
                                 Icon(Icons.check_circle, color: AppColors.emeraldSuccess, size: 22),
-                                Text('Revoir', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: AppColors.emeraldSuccess)),
+                                Text('Revoir', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.emeraldSuccess)),
                               ])
                             : const Icon(Icons.play_circle_fill, color: AppColors.secondary, size: 30),
                       ],

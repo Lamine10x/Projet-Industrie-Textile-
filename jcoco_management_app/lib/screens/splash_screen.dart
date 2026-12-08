@@ -128,7 +128,7 @@ class _SplashScreenState extends State<SplashScreen>
                         ),
                         child: const Text(
                           'GRAND-BASSAM · CI',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: clair),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: clair),
                         ),
                       ),
                       GestureDetector(
@@ -192,7 +192,7 @@ class _SplashScreenState extends State<SplashScreen>
                                       SizedBox(height: 4),
                                       Text(
                                         'ART BATIK',
-                                        style: TextStyle(color: Color(0xFF1B1B1B), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 2.0),
+                                        style: TextStyle(color: Color(0xFF1B1B1B), fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 2.0),
                                       ),
                                     ],
                                   ),
@@ -257,7 +257,7 @@ class _SplashScreenState extends State<SplashScreen>
                                 child: Text(
                                   _statusMessage,
                                   key: ValueKey(_statusMessage),
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: clairDoux),
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: clairDoux),
                                 ),
                               ),
                             ],
@@ -316,7 +316,7 @@ class _SplashScreenState extends State<SplashScreen>
                         children: [
                           Icon(Icons.lock_outline, size: 12, color: clairDoux),
                           SizedBox(width: 6),
-                          Text('Accès sécurisé réservé à l’équipe', style: TextStyle(fontSize: 11, color: clairDoux)),
+                          Text('Accès sécurisé réservé à l’équipe', style: TextStyle(fontSize: 12, color: clairDoux)),
                         ],
                       ),
                     ],

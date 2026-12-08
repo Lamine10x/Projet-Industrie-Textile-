@@ -7,7 +7,7 @@ import '../widgets/jcoco_visuels.dart';
 
 Widget _titreSection(String t) => Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 8),
-      child: Text(t, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.7, color: AppColors.onSurfaceVariant)),
+      child: Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.7, color: AppColors.onSurfaceVariant)),
     );
 
 Widget _poignee() => Center(

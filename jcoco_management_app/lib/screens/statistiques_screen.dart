@@ -225,7 +225,7 @@ class _StatistiquesScreenState extends State<StatistiquesScreen> {
             Row(children: [
               Icon(icone, size: 15, color: AppColors.onSurfaceVariant),
               const SizedBox(width: 5),
-              Text(libelle, style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant, fontWeight: FontWeight.w600)),
+              Text(libelle, style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant, fontWeight: FontWeight.w600)),
             ]),
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -275,7 +275,7 @@ class _StatistiquesScreenState extends State<StatistiquesScreen> {
           const SizedBox(width: 6),
           Text('$nom · $pct %', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
           const SizedBox(width: 6),
-          Text('${_fcfa(v)} F', style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+          Text('${_fcfa(v)} F', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
         ]);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,7 +359,7 @@ class _StatistiquesScreenState extends State<StatistiquesScreen> {
                 Text(v.lignes.map((l) => '${l.quantite}× ${l.libelle}').join(', '),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
                 Text('${DateFormat('d MMM · HH:mm', 'fr_FR').format(v.date)} · $mode · ${v.regime == 'gros' ? 'Gros' : 'Détail'}',
-                    style: const TextStyle(fontSize: 10.5, color: AppColors.onSurfaceVariant)),
+                    style: const TextStyle(fontSize: 11.5, color: AppColors.onSurfaceVariant)),
               ],
             ),
           ),
@@ -398,7 +398,7 @@ class _GraphiqueBarresState extends State<_GraphiqueBarres> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(serie[i].$2, style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+        Text(serie[i].$2, style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
         Text('${_fcfa(serie[i].$3)} FCFA', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary)),
         const SizedBox(height: 10),
         SizedBox(
@@ -423,7 +423,7 @@ class _GraphiqueBarresState extends State<_GraphiqueBarres> {
             (k) => Expanded(
               child: k % pas == 0
                   ? Text(serie[k].$1, maxLines: 1, overflow: TextOverflow.visible, softWrap: false,
-                      style: const TextStyle(fontSize: 9, color: AppColors.onSurfaceVariant))
+                      style: const TextStyle(fontSize: 10.5, color: AppColors.onSurfaceVariant))
                   : const SizedBox.shrink(),
             ),
           ),

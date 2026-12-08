@@ -79,7 +79,7 @@ class _CoucheVisiteState extends State<_CoucheVisite> with SingleTickerProviderS
     Rect? r;
     final ctx = e.cible?.currentContext;
     if (ctx != null && ctx.mounted) {
-      await Scrollable.ensureVisible(ctx, alignment: 0.25, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+      await Scrollable.ensureVisible(ctx, alignment: 0.1, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
       await Future<void>.delayed(const Duration(milliseconds: 60));
       if (!ctx.mounted || !mounted) return;
       final box = ctx.findRenderObject() as RenderBox?;
@@ -87,6 +87,12 @@ class _CoucheVisiteState extends State<_CoucheVisite> with SingleTickerProviderS
         final o = box.localToGlobal(Offset.zero);
         final ecran = MediaQuery.of(context).size;
         r = (o & box.size).inflate(6).intersect(Offset.zero & ecran);
+        // Un grand élément passé en partie sous l'en-tête : on ne met en
+        // lumière que sa partie visible, sous l'en-tête.
+        final basEntete = MediaQuery.of(context).padding.top + 76;
+        if (r.top < basEntete && r.bottom > basEntete + 120) {
+          r = Rect.fromLTRB(r.left, basEntete, r.right, r.bottom);
+        }
         // Une zone très haute est réduite à son début pour laisser la place à la bulle.
         final hMax = ecran.height * 0.42;
         if (r.height > hMax) r = Rect.fromLTWH(r.left, r.top, r.width, hMax);
@@ -115,7 +121,8 @@ class _CoucheVisiteState extends State<_CoucheVisite> with SingleTickerProviderS
         padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFFFFDBCF), width: 1.5),
           boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 24, offset: Offset(0, 8))],
         ),
         child: Column(
@@ -131,12 +138,12 @@ class _CoucheVisiteState extends State<_CoucheVisite> with SingleTickerProviderS
                   child: Icon(e.icone, color: AppColors.secondary, size: 19),
                 ),
                 const SizedBox(width: 10),
-                Expanded(child: Text(e.titre, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: AppColors.primary))),
-                Text('${_i + 1}/$n', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.onSurfaceVariant)),
+                Expanded(child: Text(e.titre, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: AppColors.primary))),
+                Text('${_i + 1}/$n', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.onSurfaceVariant)),
               ],
             ),
             const SizedBox(height: 8),
-            Text(e.texte, style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF2B2E35))),
+            Text(e.texte, style: const TextStyle(fontSize: 14.5, height: 1.45, color: Color(0xFF2B2E35))),
             const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(3),
@@ -164,7 +171,7 @@ class _CoucheVisiteState extends State<_CoucheVisite> with SingleTickerProviderS
                 const SizedBox(width: 4),
                 FilledButton(
                   style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.secondary, padding: const EdgeInsets.symmetric(horizontal: 18), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                      backgroundColor: AppColors.secondary, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                   onPressed: _i == n - 1 ? () => widget.onFin(true) : () => _aller(_i + 1),
                   child: Text(_i == n - 1 ? 'Terminer' : 'Suivant', style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),

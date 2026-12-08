@@ -779,7 +779,7 @@ InputDecorationTheme themeChampsJcoco() {
     labelStyle: const TextStyle(fontSize: 13.5, color: Color(0xFF6B5E57), fontWeight: FontWeight.w500),
     floatingLabelStyle: const TextStyle(fontSize: 14, color: terracotta, fontWeight: FontWeight.w700),
     hintStyle: const TextStyle(fontSize: 13, color: Color(0xFFB3A69E)),
-    helperStyle: const TextStyle(fontSize: 11, color: Color(0xFF8C7F78)),
+    helperStyle: const TextStyle(fontSize: 12, color: Color(0xFF8C7F78)),
     suffixIconColor: const Color(0xFF8C7F78),
   );
 }

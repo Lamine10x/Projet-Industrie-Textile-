@@ -50,6 +50,8 @@ class _MainShellState extends State<MainShell> {
     for (final r in _state.reservations) {
       RappelsService.programmer(r);
     }
+    // Laisse passer l'animation d'ouverture avant de proposer la visite.
+    Future<void>.delayed(const Duration(milliseconds: 1800), _proposerPremiereVisite);
   }
 
   // Numéro WhatsApp de la partenaire Styliste Awa K. (donnée de démonstration)
@@ -78,16 +80,15 @@ class _MainShellState extends State<MainShell> {
       context: context,
       builder: (dCtx) => StatefulBuilder(
         builder: (dCtx2, setDialogState) => AlertDialog(
-          title: const Text('Numéro WhatsApp du client', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
+          title: const Text(
+            'Numéro WhatsApp du client',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
+          ),
           content: TextField(
             controller: ctrl,
             autofocus: true,
             keyboardType: TextInputType.phone,
-            decoration: InputDecoration(
-              hintText: '07 88 44 22 10',
-              prefixIcon: const Icon(Icons.phone_android),
-              errorText: erreur,
-            ),
+            decoration: InputDecoration(hintText: '07 88 44 22 10', prefixIcon: const Icon(Icons.phone_android), errorText: erreur),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Annuler')),
@@ -124,21 +125,24 @@ class _MainShellState extends State<MainShell> {
     String? erreur;
     InputDecoration deco(String l) => InputDecoration(labelText: l, counterText: '');
     TextField champ(TextEditingController c, String l, {bool focus = false}) => TextField(
-          controller: c,
-          autofocus: focus,
-          obscureText: true,
-          obscuringCharacter: '●',
-          maxLength: 4,
-          keyboardType: TextInputType.number,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 8),
-          decoration: deco(l),
-        );
+      controller: c,
+      autofocus: focus,
+      obscureText: true,
+      obscuringCharacter: '●',
+      maxLength: 4,
+      keyboardType: TextInputType.number,
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 8),
+      decoration: deco(l),
+    );
     await showDialog(
       context: context,
       builder: (d) => StatefulBuilder(
         builder: (d, setD) => AlertDialog(
-          title: const Text('Changer le code PIN', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.primary)),
+          title: const Text(
+            'Changer le code PIN',
+            style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.primary),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -149,7 +153,10 @@ class _MainShellState extends State<MainShell> {
               champ(confirmation, 'Confirmation'),
               if (erreur != null) ...[
                 const SizedBox(height: 8),
-                Text(erreur!, style: const TextStyle(color: AppColors.error, fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(
+                  erreur!,
+                  style: const TextStyle(color: AppColors.error, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
               ],
             ],
           ),
@@ -164,9 +171,7 @@ class _MainShellState extends State<MainShell> {
                 }
                 final r = await _compte.verifierPin(ancien.text);
                 if (!r.succes) {
-                  setD(() => erreur = r.estBloque
-                      ? 'Trop d’essais. Réessayez dans ${r.bloqueEncore!.inSeconds} s.'
-                      : 'PIN actuel incorrect · ${r.essaisRestants} essai(s) restant(s).');
+                  setD(() => erreur = r.estBloque ? 'Trop d’essais. Réessayez dans ${r.bloqueEncore!.inSeconds} s.' : 'PIN actuel incorrect · ${r.essaisRestants} essai(s) restant(s).');
                   return;
                 }
                 await _compte.reinitialiser(nouveauPin: nouveau.text);
@@ -197,10 +202,320 @@ class _MainShellState extends State<MainShell> {
   Future<void> _ouvrirTutoriels() async {
     final t = await Navigator.of(context).push<Tutoriel>(MaterialPageRoute(builder: (_) => const TutorielsScreen()));
     if (t == null || !mounted) return;
+    await _lancerTutoriel(t);
+  }
+
+  /// Lance directement la visite d'un tutoriel et la marque comme suivie.
+  Future<void> _lancerTutoriel(Tutoriel t) async {
     final termine = await lancerVisite(context, t.etapes());
     if (termine) {
       _state.marquerTutoVu(t.id);
       if (mounted) afficherNotification(context, 'Tutoriel « ${t.titre} » terminé');
+    }
+  }
+
+  /// Prénom du gérant, sans titre (« Maître Jean Kouadio » → « Jean »).
+  String get _prenom {
+    const titres = {'maître', 'maitre', 'mr', 'm.', 'monsieur', 'mme', 'madame', 'mlle'};
+    final mots = _nomGerant.split(RegExp(r'\s+')).where((m) => !titres.contains(m.toLowerCase())).toList();
+    return mots.isEmpty ? _nomGerant : mots.first;
+  }
+
+  String _voeuDuMoment() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Belle journée à l’atelier !';
+    if (h < 18) return 'Bon après-midi à l’atelier !';
+    return 'Bonne fin de journée !';
+  }
+
+  String _salutation() {
+    final h = DateTime.now().hour;
+    final mot = h < 12 ? 'Bonjour' : (h < 18 ? 'Bon après-midi' : 'Bonsoir');
+    return '$mot, $_prenom';
+  }
+
+  static const _conseils = [
+    'Regardez les alertes chaque matin : une carte rouge veut dire qu’il faut commander ou fabriquer.',
+    'Chaque vente passe par la caisse : le stock baisse tout seul et la recette est juste.',
+    'Faites une sauvegarde une fois par semaine (menu profil › Sauvegarde).',
+    'Perdu sur un écran ? Touchez « Aide » en haut : le bon tutoriel s’affiche.',
+    'Pour une livraison du fournisseur, touchez « Enregistrer réception » sur la matière.',
+    'Touchez la photo d’une pièce en caisse pour l’agrandir et la montrer au client.',
+    'Un atelier client réservé ? Programmez les rappels pour ne pas l’oublier.',
+  ];
+
+  Widget _carteAccueil() {
+    final maintenant = DateTime.now();
+    final date = DateFormat('EEEE d MMMM', 'fr_FR').format(maintenant);
+    final conseil = _conseils[maintenant.difference(DateTime(2026)).inDays.abs() % _conseils.length];
+    final vus = _state.tutosVus.length;
+    final total = tousLesTutoriels.length;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFF0E6DE)),
+        boxShadow: const [BoxShadow(color: Color(0x0F1A2B4C), blurRadius: 14, offset: Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(colors: [Color(0xFFFFDBCF), Color(0xFFFFB59C)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.waving_hand_rounded, color: AppColors.secondary, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${date[0].toUpperCase()}${date.substring(1)}',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary),
+                    ),
+                    Text(
+                      _voeuDuMoment(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.primary, letterSpacing: -0.3),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF6E5),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFF6DFAE)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.lightbulb_rounded, color: Color(0xFFD08A00), size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Conseil du jour',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF8A5A00)),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(conseil, style: const TextStyle(fontSize: 13, height: 1.35, color: Color(0xFF4A3B22))),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          PressionAnimee(
+            onTap: _ouvrirTutoriels,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(14)),
+              child: Row(
+                children: [
+                  const Icon(Icons.school_rounded, color: AppColors.primary, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Apprendre à utiliser l’appli',
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.primary),
+                        ),
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: LinearProgressIndicator(
+                            value: total == 0 ? 0 : vus / total,
+                            minHeight: 5,
+                            backgroundColor: const Color(0xFFE6E3DD),
+                            valueColor: const AlwaysStoppedAnimation(AppColors.secondary),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text('$vus sur $total tutoriels suivis', style: const TextStyle(fontSize: 11.5, color: AppColors.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Bouton « Aide » : propose les tutoriels qui expliquent l'écran affiché.
+  Future<void> _ouvrirAide() async {
+    final onglet = _state.activeTab;
+    final liste = tutorielsPourOnglet(onglet);
+    final choisi = await showModalBottomSheet<Object>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(color: const Color(0xFFD9CFC7), borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(color: AppColors.secondaryFixed, borderRadius: BorderRadius.circular(14)),
+                    child: const Icon(Icons.help_outline_rounded, color: AppColors.secondary),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Aide · ${_getTabTitle(onglet)}',
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
+                        ),
+                        const Text('Choisissez un tutoriel : l’appli vous montre où toucher.', style: TextStyle(fontSize: 12.5, color: AppColors.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              for (final t in liste)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: PressionAnimee(
+                    onTap: () => Navigator.pop(ctx, t),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE6E3DD)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(color: t.couleur.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(13)),
+                            child: Icon(t.icone, color: t.couleur, size: 22),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  t.titre,
+                                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.primary),
+                                ),
+                                Text(t.resume, style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            _state.tutosVus.contains(t.id) ? Icons.replay_circle_filled_rounded : Icons.play_circle_fill_rounded,
+                            color: _state.tutosVus.contains(t.id) ? AppColors.emeraldSuccess : AppColors.secondary,
+                            size: 32,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 4),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  minimumSize: const Size.fromHeight(50),
+                  side: const BorderSide(color: AppColors.primary, width: 1.4),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: () => Navigator.pop(ctx, 'tous'),
+                icon: const Icon(Icons.school_outlined),
+                label: Text('Voir les ${tousLesTutoriels.length} tutoriels', style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choisi == null) return;
+    if (choisi is Tutoriel) {
+      await _lancerTutoriel(choisi);
+    } else {
+      await _ouvrirTutoriels();
+    }
+  }
+
+  /// Au tout premier lancement, propose la visite « Découvrir l'appli ».
+  Future<void> _proposerPremiereVisite() async {
+    if (_state.tutosVus.isNotEmpty || !mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        icon: const Icon(Icons.waving_hand_rounded, color: AppColors.secondary, size: 36),
+        title: Text(
+          'Bienvenue, $_prenom !',
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.primary),
+        ),
+        content: const Text(
+          'Voulez-vous une visite guidée de l’appli ? Elle dure 1 minute et vous montre où toucher.\n\nVous pourrez la revoir avec le bouton « Aide ».',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 14, height: 1.4),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Plus tard')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.secondary),
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('C’est parti', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      await _lancerTutoriel(tousLesTutoriels.firstWhere((t) => t.id == 'decouverte'));
     }
   }
 
@@ -221,13 +536,13 @@ class _MainShellState extends State<MainShell> {
   String _getTabTitle(int index) {
     switch (index) {
       case 0:
-        return 'Dashboard';
+        return 'Accueil';
       case 1:
         return 'Stocks';
       case 2:
         return 'Atelier';
       case 3:
-        return 'Caisse & Ventes';
+        return 'Ventes';
       case 4:
         return 'Vitrine';
       default:
@@ -241,17 +556,11 @@ class _MainShellState extends State<MainShell> {
       backgroundColor: AppColors.surface,
       // HEADER EXACT FIGMA / STITCH
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(68),
+        preferredSize: const Size.fromHeight(72),
         child: Container(
           decoration: BoxDecoration(
             color: AppColors.surface.withValues(alpha: 0.95),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x101A2B4C),
-                blurRadius: 8,
-                offset: Offset(0, 1),
-              ),
-            ],
+            boxShadow: const [BoxShadow(color: Color(0x101A2B4C), blurRadius: 8, offset: Offset(0, 1))],
           ),
           child: SafeArea(
             bottom: false,
@@ -261,62 +570,79 @@ class _MainShellState extends State<MainShell> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   // Logo + Titre
-                  Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.secondary.withValues(alpha: 0.25), width: 1.2),
-                          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))],
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.secondary.withValues(alpha: 0.25), width: 1.2),
+                            boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))],
+                          ),
+                          child: const JcocoLogo(),
                         ),
-                        child: const JcocoLogo(),
-                      ),
-                      const SizedBox(width: 10),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text(
-                            'J.COCO ATELIER · BASSAM',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.5,
-                              color: AppColors.secondary,
-                            ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                _salutation(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.2, color: AppColors.secondary),
+                              ),
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 250),
+                                transitionBuilder: (c, a) => FadeTransition(
+                                  opacity: a,
+                                  child: SlideTransition(
+                                    position: Tween(begin: const Offset(0, 0.25), end: Offset.zero).animate(a),
+                                    child: c,
+                                  ),
+                                ),
+                                child: Text(
+                                  _getTabTitle(_state.activeTab),
+                                  key: ValueKey(_state.activeTab),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.primary, height: 1.1, letterSpacing: -0.3),
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            _getTabTitle(_state.activeTab),
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                              height: 1.1,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
-                  // Badge "Atelier" + Profil Maître Jean
+                  const SizedBox(width: 8),
+                  // Bouton Aide + profil
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.secondaryFixed,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Text(
-                          'Atelier',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF390C00),
+                      Tooltip(
+                        message: 'Aide sur cet écran',
+                        child: PressionAnimee(
+                          onTap: _ouvrirAide,
+                          child: Container(
+                            key: Reperes.aide,
+                            height: 34,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(color: AppColors.secondaryFixed, borderRadius: BorderRadius.circular(17)),
+                            child: const Row(
+                              children: [
+                                Icon(Icons.help_outline_rounded, size: 18, color: AppColors.secondary),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Aide',
+                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF390C00)),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -325,24 +651,18 @@ class _MainShellState extends State<MainShell> {
                         key: Reperes.avatar,
                         onTap: () => _showProfilMenu(),
                         child: Container(
-                          width: 32,
-                          height: 32,
+                          width: 38,
+                          height: 38,
                           decoration: BoxDecoration(
-                            color: AppColors.secondary,
+                            gradient: const LinearGradient(colors: [Color(0xFFC2532A), Color(0xFF7B290F)], begin: Alignment.topLeft, end: Alignment.bottomRight),
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.secondaryFixed,
-                              width: 1.5,
-                            ),
+                            border: Border.all(color: AppColors.secondaryFixed, width: 2),
+                            boxShadow: const [BoxShadow(color: Color(0x33A23E18), blurRadius: 8, offset: Offset(0, 3))],
                           ),
                           child: Center(
                             child: Text(
                               _initiales,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 11,
-                              ),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
                             ),
                           ),
                         ),
@@ -357,37 +677,23 @@ class _MainShellState extends State<MainShell> {
       ),
 
       // CORPS MULTI-ONGETS
-      body: PileOngletsAnimee(
-        index: _state.activeTab,
-        children: [
-          _buildDashboardView(),
-          _buildStocksView(),
-          _buildAtelierAvecSousOnglets(),
-          _buildCaisseView(),
-          _buildVitrineView(),
-        ],
-      ),
+      body: PileOngletsAnimee(index: _state.activeTab, children: [_buildDashboardView(), _buildStocksView(), _buildAtelierAvecSousOnglets(), _buildCaisseView(), _buildVitrineView()]),
 
       // BOTTOM NAVIGATION EXACTE FIGMA (5 ONGLETS)
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x141A2B4C),
-              blurRadius: 16,
-              offset: Offset(0, -4),
-            ),
-          ],
+          color: Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          boxShadow: const [BoxShadow(color: Color(0x141A2B4C), blurRadius: 16, offset: Offset(0, -4))],
         ),
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 60,
+            height: 66,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildNavItem(0, Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),
+                _buildNavItem(0, Icons.home_outlined, Icons.home_rounded, 'Accueil'),
                 _buildNavItem(1, Icons.texture, Icons.texture, 'Stocks'),
                 _buildNavItem(2, Icons.water_drop_outlined, Icons.water_drop, 'Atelier'),
                 _buildNavItem(3, Icons.handshake_outlined, Icons.handshake, 'Ventes'),
@@ -413,30 +719,19 @@ class _MainShellState extends State<MainShell> {
           AnimatedContainer(
             duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
-            padding: EdgeInsets.symmetric(horizontal: isActive ? 16 : 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: isActive ? AppColors.secondary.withValues(alpha: 0.12) : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
-            ),
+            padding: EdgeInsets.symmetric(horizontal: isActive ? 18 : 10, vertical: 4),
+            decoration: BoxDecoration(color: isActive ? AppColors.secondary.withValues(alpha: 0.12) : Colors.transparent, borderRadius: BorderRadius.circular(14)),
             child: AnimatedScale(
               scale: isActive ? 1.12 : 1,
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutBack,
-              child: Icon(
-                isActive ? iconActive : iconInactive,
-                color: isActive ? AppColors.secondary : AppColors.onSurfaceVariant,
-                size: 22,
-              ),
+              child: Icon(isActive ? iconActive : iconInactive, color: isActive ? AppColors.secondary : AppColors.onSurfaceVariant, size: 24),
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 3),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
-              color: isActive ? AppColors.secondary : AppColors.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 11.5, fontWeight: isActive ? FontWeight.w800 : FontWeight.w500, color: isActive ? AppColors.secondary : AppColors.onSurfaceVariant),
           ),
         ],
       ),
@@ -474,7 +769,10 @@ class _MainShellState extends State<MainShell> {
                         child: const JcocoLogo(),
                       ),
                       const SizedBox(width: 8),
-                      const Text('J.COCO · ART BATIK', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1.2)),
+                      const Text(
+                        'J.COCO · ART BATIK',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1.2),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -483,71 +781,18 @@ class _MainShellState extends State<MainShell> {
                     style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, height: 1.15),
                   ),
                   const SizedBox(height: 2),
-                  const Text('Créer · Partager · Inspirer — Grand-Bassam', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                  const Text('Créer · Partager · Inspirer — Grand-Bassam', style: TextStyle(color: Colors.white70, fontSize: 12)),
                 ],
               ),
             ),
           ),
         ),
         const SizedBox(height: 6),
-        const ClipRRect(
-          borderRadius: BorderRadius.all(Radius.circular(4)),
-          child: FriseBassam(hauteur: 10),
-        ),
+        const ClipRRect(borderRadius: BorderRadius.all(Radius.circular(4)), child: FriseBassam(hauteur: 10)),
         const SizedBox(height: 14),
         _bandeauProchainAtelier(),
-        // Carte Salutation & Météo
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: const BoxDecoration(
-                      color: AppColors.secondaryFixed,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.waving_hand, color: AppColors.secondary, size: 18),
-                  ),
-                  const SizedBox(width: 10),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'ATELIER J.COCO',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.secondary),
-                      ),
-                      Text(
-                        'Salutation, Bienvenue !',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Text(
-                  'Ravi de vous retrouver, ceci est un nouveau jour pour l’atelier textile de Bassam.',
-                  style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
-                ),
-              ),
-            ],
-          ),
-        ),
+        // Carte d'accueil : salutation, date et conseil du jour
+        repere(Reperes.accueil, _carteAccueil()),
 
         const SizedBox(height: 18),
 
@@ -568,13 +813,18 @@ class _MainShellState extends State<MainShell> {
               children: [
                 Icon(Icons.water_drop, color: AppColors.primary, size: 18),
                 SizedBox(width: 6),
-                Text('Atelier en cours (Live)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                Text(
+                  'Atelier en cours (Live)',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
+                ),
               ],
             ),
             TextButton(
               onPressed: () => _state.setActiveTab(2),
-              child: Text('${_state.lots.length} lot${_state.lots.length > 1 ? 's' : ''} →',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary)),
+              child: Text(
+                '${_state.lots.length} lot${_state.lots.length > 1 ? 's' : ''} →',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.secondary),
+              ),
             ),
           ],
         ),
@@ -591,7 +841,13 @@ class _MainShellState extends State<MainShell> {
             _buildLiveTile(_deuxChiffres(_state.lotsALEtape(2).length), 'Lots en cirage', _metresEtape(2, 'Traçage motifs cire chaude'), Icons.draw, AppColors.primary),
             _buildLiveTile(_deuxChiffres(_state.lotsALEtape(3).length), 'En cuve', _metresEtape(3, 'Teinture indigo / ocre'), Icons.waves, AppColors.secondary),
             _buildLiveTile(_deuxChiffres(_state.lotsALEtape(4).length), 'Séchage soleil', _metresEtape(4, 'Déparaffinage, étendoir'), Icons.wb_sunny, AppColors.tertiaryFixedDim),
-            _buildLiveTile(_deuxChiffres(_state.pieces.fold<int>(0, (t, p) => t + p.stock)), 'Pièces prêtes', '${_state.pieces.where((p) => p.stock > 0).length} modèles en boutique', Icons.check_circle, AppColors.emeraldSuccess),
+            _buildLiveTile(
+              _deuxChiffres(_state.pieces.fold<int>(0, (t, p) => t + p.stock)),
+              'Pièces prêtes',
+              '${_state.pieces.where((p) => p.stock > 0).length} modèles en boutique',
+              Icons.check_circle,
+              AppColors.emeraldSuccess,
+            ),
           ],
         ),
 
@@ -599,6 +855,7 @@ class _MainShellState extends State<MainShell> {
 
         // SECTION : COMMANDES & PARTENAIRES (Styliste Awa K. & Atelier)
         Row(
+          key: Reperes.commandes,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Row(
@@ -613,7 +870,10 @@ class _MainShellState extends State<MainShell> {
             ),
             TextButton(
               onPressed: () => _state.setActiveTab(3),
-              child: const Text('Voir tout', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary)),
+              child: const Text(
+                'Voir tout',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.secondary),
+              ),
             ),
           ],
         ),
@@ -638,16 +898,30 @@ class _MainShellState extends State<MainShell> {
                         CircleAvatar(
                           radius: 18,
                           backgroundColor: AppColors.primary,
-                          child: const Text('AK', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+                          child: const Text(
+                            'AK',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                          ),
                         ),
                         const SizedBox(width: 10),
                         const Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Styliste Awa K.', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary), overflow: TextOverflow.ellipsis),
-                              Text('Abidjan Fashion Week 2025', style: TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant), overflow: TextOverflow.ellipsis),
-                              Text(_numeroAwaK, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.secondary)),
+                              Text(
+                                'Styliste Awa K.',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                'Abidjan Fashion Week 2025',
+                                style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                _numeroAwaK,
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.secondary),
+                              ),
                             ],
                           ),
                         ),
@@ -657,13 +931,10 @@ class _MainShellState extends State<MainShell> {
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppColors.secondaryFixed,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    decoration: BoxDecoration(color: AppColors.secondaryFixed, borderRadius: BorderRadius.circular(12)),
                     child: const Text(
                       'En attente WhatsApp',
-                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF390C00)),
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF390C00)),
                     ),
                   ),
                 ],
@@ -671,14 +942,8 @@ class _MainShellState extends State<MainShell> {
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Text(
-                  'Demande : 10 pièces (4 yards) motif géométrique "Liane de Bassam" sur indigo brut dégradé.',
-                  style: TextStyle(fontSize: 11, color: AppColors.onSurface),
-                ),
+                decoration: BoxDecoration(color: AppColors.surfaceContainerLow, borderRadius: BorderRadius.circular(10)),
+                child: const Text('Demande : 10 pièces (4 yards) motif géométrique "Liane de Bassam" sur indigo brut dégradé.', style: TextStyle(fontSize: 12, color: AppColors.onSurface)),
               ),
               const SizedBox(height: 10),
               SizedBox(
@@ -692,12 +957,13 @@ class _MainShellState extends State<MainShell> {
                   ),
                   onPressed: () => _ouvrirWhatsApp(
                     _numeroAwaK,
-                    message: 'Bonjour Awa, ici J.COCO Atelier Batik (Grand-Bassam). '
+                    message:
+                        'Bonjour Awa, ici J.COCO Atelier Batik (Grand-Bassam). '
                         'Nous avons bien reçu votre demande de 10 pièces (4 yards) motif « Liane de Bassam » '
                         'sur indigo brut dégradé.',
                   ),
                   icon: const Icon(Icons.chat, size: 14),
-                  label: const Text('Répondre sur WhatsApp', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  label: const Text('Répondre sur WhatsApp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -709,7 +975,7 @@ class _MainShellState extends State<MainShell> {
         // BARRE D'ACTIONS RAPIDES TACTILE (3 BOUTONS THUMB-ZONE)
         const Text(
           'ACTIONS RAPIDES D’ATELIER',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant),
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant),
         ),
         const SizedBox(height: 8),
         Row(
@@ -751,21 +1017,25 @@ class _MainShellState extends State<MainShell> {
   Widget _resumeDuJour() {
     final ventes = _state.ventesDuJour;
     final pieces = _state.piecesGrosDuJour + _state.piecesDetailDuJour;
-    final ateliers = _state
-        .reservationsDuJour(DateTime.now())
-        .where((r) => r.statut != StatutReservation.annulee)
-        .toList();
+    final ateliers = _state.reservationsDuJour(DateTime.now()).where((r) => r.statut != StatutReservation.annulee).toList();
     final personnes = ateliers.fold<int>(0, (t, r) => t + r.participants);
     Widget chiffre(String valeur, String libelle, IconData icone) => Expanded(
-          child: Column(
-            children: [
-              Icon(icone, size: 18, color: AppColors.secondary),
-              const SizedBox(height: 4),
-              Text(valeur, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary)),
-              Text(libelle, textAlign: TextAlign.center, style: const TextStyle(fontSize: 9.5, color: AppColors.onSurfaceVariant)),
-            ],
+      child: Column(
+        children: [
+          Icon(icone, size: 18, color: AppColors.secondary),
+          const SizedBox(height: 4),
+          Text(
+            valeur,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary),
           ),
-        );
+          Text(
+            libelle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 10.5, color: AppColors.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
     return PressionAnimee(
       onTap: () => _ouvrirStatistiques(),
       child: Container(
@@ -783,11 +1053,17 @@ class _MainShellState extends State<MainShell> {
                 const Icon(Icons.today, size: 18, color: AppColors.primary),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text('Aujourd’hui · ${DateFormat('EEE d MMM', 'fr_FR').format(DateTime.now())}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                  child: Text(
+                    'Aujourd’hui · ${DateFormat('EEE d MMM', 'fr_FR').format(DateTime.now())}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary),
+                  ),
                 ),
-                const Text('Stats', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.secondary)),
+                const Text(
+                  'Stats',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.secondary),
+                ),
                 const Icon(Icons.chevron_right, size: 18, color: AppColors.secondary),
               ],
             ),
@@ -818,18 +1094,18 @@ class _MainShellState extends State<MainShell> {
             children: [
               Icon(total == 0 ? Icons.verified : Icons.warning_amber_rounded, color: total == 0 ? AppColors.emeraldSuccess : AppColors.error, size: 18),
               const SizedBox(width: 6),
-              const Text('Alertes Anti-Rupture', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              const Text(
+                'Alertes Anti-Rupture',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
+              ),
             ],
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: total == 0 ? AppColors.emeraldSuccess.withValues(alpha: 0.12) : AppColors.errorContainer,
-              borderRadius: BorderRadius.circular(12),
-            ),
+            decoration: BoxDecoration(color: total == 0 ? AppColors.emeraldSuccess.withValues(alpha: 0.12) : AppColors.errorContainer, borderRadius: BorderRadius.circular(12)),
             child: Text(
               total == 0 ? 'Tout est OK' : '$total alerte${total > 1 ? 's' : ''}',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: total == 0 ? AppColors.emeraldSuccess : AppColors.onErrorContainer),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: total == 0 ? AppColors.emeraldSuccess : AppColors.onErrorContainer),
             ),
           ),
         ],
@@ -839,8 +1115,7 @@ class _MainShellState extends State<MainShell> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: AppColors.surfaceContainerLowest, borderRadius: BorderRadius.circular(16)),
-          child: const Text('Matières premières et pièces finies au-dessus de leur seuil de sécurité.',
-              style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+          child: const Text('Matières premières et pièces finies au-dessus de leur seuil de sécurité.', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
         ),
       ...matieres.map((m) {
         final c = _couleurEtat(m.etat);
@@ -902,12 +1177,20 @@ class _MainShellState extends State<MainShell> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(niveau, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: couleur, letterSpacing: 0.6)),
+                    Text(
+                      niveau,
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: couleur, letterSpacing: 0.6),
+                    ),
                     const SizedBox(height: 2),
-                    Text(titre, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                    Text(
+                      titre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.primary),
+                    ),
                     const SizedBox(height: 2),
-                    Text(detail, style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
-                    if (sousTitre != null) Text(sousTitre, style: const TextStyle(fontSize: 10, color: AppColors.outline)),
+                    Text(detail, style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                    if (sousTitre != null) Text(sousTitre, style: const TextStyle(fontSize: 11, color: AppColors.outline)),
                   ],
                 ),
               ),
@@ -933,12 +1216,7 @@ class _MainShellState extends State<MainShell> {
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: progression,
-                    minHeight: 6,
-                    backgroundColor: AppColors.surfaceContainer,
-                    valueColor: AlwaysStoppedAnimation<Color>(couleur),
-                  ),
+                  child: LinearProgressIndicator(value: progression, minHeight: 6, backgroundColor: AppColors.surfaceContainer, valueColor: AlwaysStoppedAnimation<Color>(couleur)),
                 ),
               ),
               const SizedBox(width: 10),
@@ -952,7 +1230,7 @@ class _MainShellState extends State<MainShell> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: onAction,
-                  child: Text(action, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  child: Text(action, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -978,14 +1256,25 @@ class _MainShellState extends State<MainShell> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Icon(icon, color: color, size: 20),
-              Text(number, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: color)),
+              Text(
+                number,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: color),
+              ),
             ],
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
-              Text(subtitle, style: const TextStyle(fontSize: 9, color: AppColors.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(
+                title,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+              ),
+              Text(
+                subtitle,
+                style: const TextStyle(fontSize: 10.5, color: AppColors.onSurfaceVariant),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
           ),
         ],
@@ -1009,7 +1298,10 @@ class _MainShellState extends State<MainShell> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: 18),
-            Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: textColor)),
+            Text(
+              label,
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textColor),
+            ),
           ],
         ),
       ),
@@ -1037,7 +1329,10 @@ class _MainShellState extends State<MainShell> {
     showDialog(
       context: context,
       builder: (dCtx) => AlertDialog(
-        title: Text('Réception · ${m.nom}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
+        title: Text(
+          'Réception · ${m.nom}',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
+        ),
         content: TextField(
           controller: ctrl,
           autofocus: true,
@@ -1096,19 +1391,30 @@ class _MainShellState extends State<MainShell> {
                       duration: const Duration(milliseconds: 300),
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(color: couleur.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
-                      child: Text(m.etat, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: couleur, letterSpacing: 0.4)),
+                      child: Text(
+                        m.etat,
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: couleur, letterSpacing: 0.4),
+                      ),
                     ),
                     const SizedBox(height: 4),
-                    Text(m.nom, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                    Text(
+                      m.nom,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
+                    ),
                     const SizedBox(height: 2),
-                    Text.rich(TextSpan(
-                      style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
-                      children: [
-                        const TextSpan(text: 'Restant : '),
-                        TextSpan(text: '${m.formater(m.quantite)} ${m.unite}', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.onSurface)),
-                        TextSpan(text: ' (Seuil : ${m.formater(m.seuil)} ${m.unite})'),
-                      ],
-                    )),
+                    Text.rich(
+                      TextSpan(
+                        style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
+                        children: [
+                          const TextSpan(text: 'Restant : '),
+                          TextSpan(
+                            text: '${m.formater(m.quantite)} ${m.unite}',
+                            style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.onSurface),
+                          ),
+                          TextSpan(text: ' (Seuil : ${m.formater(m.seuil)} ${m.unite})'),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1121,29 +1427,20 @@ class _MainShellState extends State<MainShell> {
               tween: Tween(begin: 0, end: m.ratio.clamp(0.0, 1.0)),
               duration: const Duration(milliseconds: 700),
               curve: Curves.easeOutCubic,
-              builder: (ctx, v, _) => LinearProgressIndicator(
-                value: v,
-                minHeight: 7,
-                backgroundColor: AppColors.surfaceContainerHigh,
-                valueColor: AlwaysStoppedAnimation(couleur),
-              ),
+              builder: (ctx, v, _) => LinearProgressIndicator(value: v, minHeight: 7, backgroundColor: AppColors.surfaceContainerHigh, valueColor: AlwaysStoppedAnimation(couleur)),
             ),
           ),
           const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(child: Text('Fournisseur : ${m.fournisseur}', style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant))),
+              Expanded(
+                child: Text('Fournisseur : ${m.fournisseur}', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+              ),
               GestureDetector(
                 onTap: () => _dialogueReception(m),
                 child: const Text(
                   'Enregistrer réception',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.secondary,
-                    decoration: TextDecoration.underline,
-                    decorationColor: AppColors.secondary,
-                  ),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.secondary, decoration: TextDecoration.underline, decorationColor: AppColors.secondary),
                 ),
               ),
             ],
@@ -1166,9 +1463,12 @@ class _MainShellState extends State<MainShell> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Gestion des Stocks Anti-Rupture', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.primary, height: 1.2)),
+                  Text(
+                    'Gestion des Stocks Anti-Rupture',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.primary, height: 1.2),
+                  ),
                   SizedBox(height: 4),
-                  Text('Approvisionnements et réserves d’atelier', style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+                  Text('Approvisionnements et réserves d’atelier', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                 ],
               ),
             ),
@@ -1185,19 +1485,25 @@ class _MainShellState extends State<MainShell> {
                 final n = _state.reapprovisionnerTout();
                 afficherNotification(context, n == 0 ? 'Tous les stocks sont déjà au-dessus du seuil' : 'Tous les stocks réapprovisionnés !');
               },
-              child: const Text('Tout\nréapprovisionner', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, height: 1.2)),
+              child: const Text(
+                'Tout\nréapprovisionner',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, height: 1.2),
+              ),
             ),
           ],
         ),
         const SizedBox(height: 14),
-        ..._state.matieres.asMap().entries.map((e) => ApparitionDecalee(
-              key: e.key == 0 ? Reperes.premiereMatiere : null,
-              index: e.key,
-              child: PressionAnimee(
-                onTap: () => ouvrirFormulaireMatiere(context, _state, existante: e.value),
-                child: _carteMatiere(e.value),
-              ),
-            )),
+        ..._state.matieres.asMap().entries.map(
+          (e) => ApparitionDecalee(
+            key: e.key == 0 ? Reperes.premiereMatiere : null,
+            index: e.key,
+            child: PressionAnimee(
+              onTap: () => ouvrirFormulaireMatiere(context, _state, existante: e.value),
+              child: _carteMatiere(e.value),
+            ),
+          ),
+        ),
         OutlinedButton.icon(
           key: Reperes.nouvelleMatiere,
           onPressed: () => ouvrirFormulaireMatiere(context, _state),
@@ -1219,17 +1525,23 @@ class _MainShellState extends State<MainShell> {
         Row(
           children: [
             const Expanded(
-              child: Text('Pièces finies · catalogue', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              child: Text(
+                'Pièces finies · catalogue',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
+              ),
             ),
             TextButton.icon(
               key: Reperes.ajouterPiece,
               onPressed: () => ouvrirFormulairePiece(context, _state),
               icon: const Icon(Icons.add_circle, color: AppColors.secondary),
-              label: const Text('Ajouter', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.secondary)),
+              label: const Text(
+                'Ajouter',
+                style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.secondary),
+              ),
             ),
           ],
         ),
-        const Text('Touchez une pièce pour modifier son prix, son stock ou sa photo.', style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+        const Text('Touchez une pièce pour modifier son prix, son stock ou sa photo.', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
         const SizedBox(height: 10),
         if (_state.pieces.isEmpty)
           Container(
@@ -1262,23 +1574,41 @@ class _MainShellState extends State<MainShell> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(p.nom, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppColors.primary)),
-                          Text('${p.longueur}${p.motif.isEmpty ? '' : ' · ${p.motif}'}', maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 10.5, color: AppColors.onSurfaceVariant)),
+                          Text(
+                            p.nom,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppColors.primary),
+                          ),
+                          Text(
+                            '${p.longueur}${p.motif.isEmpty ? '' : ' · ${p.motif}'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5, color: AppColors.onSurfaceVariant),
+                          ),
                           const SizedBox(height: 4),
-                          Text('${_fcfa(p.prixUnitaire)} FCFA', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.secondary)),
+                          Text(
+                            '${_fcfa(p.prixUnitaire)} FCFA',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.secondary),
+                          ),
                         ],
                       ),
                     ),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text('${p.stock} pcs', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                        Text(
+                          '${p.stock} pcs',
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.primary),
+                        ),
                         const SizedBox(height: 4),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(color: couleur.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(7)),
-                          child: Text(p.etatStock, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: couleur)),
+                          child: Text(
+                            p.etatStock,
+                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: couleur),
+                          ),
                         ),
                         const SizedBox(height: 4),
                         const Icon(Icons.edit_outlined, size: 15, color: AppColors.outline),
@@ -1316,25 +1646,34 @@ class _MainShellState extends State<MainShell> {
             children: [
               Icon(Icons.inventory_2, color: AppColors.secondaryFixedDim, size: 16),
               SizedBox(width: 6),
-              Text('BOUTIQUE · STOCK PRÊT À VENDRE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primaryFixedDim, letterSpacing: 0.8)),
+              Text(
+                'BOUTIQUE · STOCK PRÊT À VENDRE',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primaryFixedDim, letterSpacing: 0.8),
+              ),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('$total', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white)),
+              Text(
+                '$total',
+                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white),
+              ),
               const SizedBox(width: 6),
               Padding(
                 padding: const EdgeInsets.only(bottom: 5),
-                child: Text('pièce${total > 1 ? 's' : ''} en rayon', style: const TextStyle(color: AppColors.surfaceContainerHighest, fontSize: 11)),
+                child: Text('pièce${total > 1 ? 's' : ''} en rayon', style: const TextStyle(color: AppColors.surfaceContainerHighest, fontSize: 12)),
               ),
               const Spacer(),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(_fcfa(valeur), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.secondaryFixed)),
-                  const Text('FCFA DE VALEUR', style: TextStyle(fontSize: 9, color: Colors.white70)),
+                  Text(
+                    _fcfa(valeur),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.secondaryFixed),
+                  ),
+                  const Text('FCFA DE VALEUR', style: TextStyle(fontSize: 10.5, color: Colors.white70)),
                 ],
               ),
             ],
@@ -1346,9 +1685,21 @@ class _MainShellState extends State<MainShell> {
               height: 6,
               child: Row(
                 children: [
-                  if (optimum > 0) Expanded(flex: optimum * 100 ~/ n, child: Container(color: const Color(0xFF34D399))),
-                  if (bas > 0) Expanded(flex: bas * 100 ~/ n, child: Container(color: AppColors.secondaryContainer)),
-                  if (ruptures > 0) Expanded(flex: ruptures * 100 ~/ n, child: Container(color: AppColors.error)),
+                  if (optimum > 0)
+                    Expanded(
+                      flex: optimum * 100 ~/ n,
+                      child: Container(color: const Color(0xFF34D399)),
+                    ),
+                  if (bas > 0)
+                    Expanded(
+                      flex: bas * 100 ~/ n,
+                      child: Container(color: AppColors.secondaryContainer),
+                    ),
+                  if (ruptures > 0)
+                    Expanded(
+                      flex: ruptures * 100 ~/ n,
+                      child: Container(color: AppColors.error),
+                    ),
                   if (pieces.isEmpty) Expanded(child: Container(color: Colors.white24)),
                 ],
               ),
@@ -1358,9 +1709,12 @@ class _MainShellState extends State<MainShell> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('$optimum optimum', style: const TextStyle(fontSize: 9.5, color: Colors.white70)),
-              Text('$bas seuil bas', style: const TextStyle(fontSize: 9.5, color: Colors.white70)),
-              Text('$ruptures rupture${ruptures > 1 ? 's' : ''}', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: AppColors.secondaryFixedDim)),
+              Text('$optimum optimum', style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
+              Text('$bas seuil bas', style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
+              Text(
+                '$ruptures rupture${ruptures > 1 ? 's' : ''}',
+                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: AppColors.secondaryFixedDim),
+              ),
             ],
           ),
         ],
@@ -1383,16 +1737,16 @@ class _MainShellState extends State<MainShell> {
             duration: const Duration(milliseconds: 240),
             curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              color: sel ? AppColors.primary : Colors.transparent,
-              borderRadius: BorderRadius.circular(13),
-            ),
+            decoration: BoxDecoration(color: sel ? AppColors.primary : Colors.transparent, borderRadius: BorderRadius.circular(13)),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(icone, size: 17, color: sel ? Colors.white : AppColors.onSurfaceVariant),
                 const SizedBox(width: 6),
-                Text(texte, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: sel ? Colors.white : AppColors.onSurfaceVariant)),
+                Text(
+                  texte,
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: sel ? Colors.white : AppColors.onSurfaceVariant),
+                ),
               ],
             ),
           ),
@@ -1408,12 +1762,7 @@ class _MainShellState extends State<MainShell> {
             key: Reperes.sousOnglets,
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(color: const Color(0xFFEAE2DA), borderRadius: BorderRadius.circular(16)),
-            child: Row(
-              children: [
-                bouton(0, Icons.factory_outlined, 'Production'),
-                bouton(1, Icons.event_note, 'Ateliers clients'),
-              ],
-            ),
+            child: Row(children: [bouton(0, Icons.factory_outlined, 'Production'), bouton(1, Icons.event_note, 'Ateliers clients')]),
           ),
         ),
         Expanded(
@@ -1421,7 +1770,10 @@ class _MainShellState extends State<MainShell> {
             duration: const Duration(milliseconds: 280),
             child: i == 0
                 ? KeyedSubtree(key: const ValueKey('prod'), child: _buildAtelierView())
-                : KeyedSubtree(key: const ValueKey('clients'), child: AteliersClientsVue(state: _state)),
+                : KeyedSubtree(
+                    key: const ValueKey('clients'),
+                    child: AteliersClientsVue(state: _state),
+                  ),
           ),
         ),
       ],
@@ -1465,8 +1817,7 @@ class _MainShellState extends State<MainShell> {
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
                     ),
                     const SizedBox(height: 2),
-                    Text('${r.client} · ${r.participants} pers. · préparation ${(r.avancementPreparation * 100).round()} %',
-                        style: const TextStyle(color: AppColors.primaryFixedDim, fontSize: 11)),
+                    Text('${r.client} · ${r.participants} pers. · préparation ${(r.avancementPreparation * 100).round()} %', style: const TextStyle(color: AppColors.primaryFixedDim, fontSize: 12)),
                   ],
                 ),
               ),
@@ -1486,10 +1837,7 @@ class _MainShellState extends State<MainShell> {
         // Bannière Haute Saison (Jan – Juin)
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.primaryContainer,
-            borderRadius: BorderRadius.circular(18),
-          ),
+          decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(18)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1502,16 +1850,19 @@ class _MainShellState extends State<MainShell> {
                       SizedBox(width: 6),
                       Text(
                         'HAUTE SAISON (JAN – JUIN)',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.secondaryFixed, letterSpacing: 0.8),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondaryFixed, letterSpacing: 0.8),
                       ),
                     ],
                   ),
-                  Text('Cadence +18%', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                  Text('Cadence +18%', style: TextStyle(color: Colors.white70, fontSize: 11)),
                 ],
               ),
               const SizedBox(height: 10),
-              const Text('Objectif : 65 pièces', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
-              const Text('42 pièces façonnées ce mois · 64% de complétion', style: TextStyle(fontSize: 11, color: AppColors.primaryFixedDim)),
+              const Text(
+                'Objectif : 65 pièces',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white),
+              ),
+              const Text('42 pièces façonnées ce mois · 64% de complétion', style: TextStyle(fontSize: 12, color: AppColors.primaryFixedDim)),
               const SizedBox(height: 10),
               TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: 0.64),
@@ -1536,8 +1887,11 @@ class _MainShellState extends State<MainShell> {
               const Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Bassam Atelier n°1', style: TextStyle(fontSize: 10, color: Colors.white60)),
-                  Text('Reste 23 pièces', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.secondaryFixed)),
+                  Text('Bassam Atelier n°1', style: TextStyle(fontSize: 11, color: Colors.white60)),
+                  Text(
+                    'Reste 23 pièces',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondaryFixed),
+                  ),
                 ],
               ),
             ],
@@ -1560,7 +1914,7 @@ class _MainShellState extends State<MainShell> {
                 ),
               ],
             ),
-            Text('5 Étapes Clés', style: TextStyle(fontSize: 11, color: AppColors.outline)),
+            Text('5 Étapes Clés', style: TextStyle(fontSize: 12, color: AppColors.outline)),
           ],
         ),
         const SizedBox(height: 10),
@@ -1587,7 +1941,10 @@ class _MainShellState extends State<MainShell> {
           duration: const Duration(milliseconds: 300),
           transitionBuilder: (child, anim) => FadeTransition(
             opacity: anim,
-            child: SlideTransition(position: Tween(begin: const Offset(0.05, 0), end: Offset.zero).animate(anim), child: child),
+            child: SlideTransition(
+              position: Tween(begin: const Offset(0.05, 0), end: Offset.zero).animate(anim),
+              child: child,
+            ),
           ),
           child: _carteLotsEtape(_state.activePipelineStep),
         ),
@@ -1595,9 +1952,10 @@ class _MainShellState extends State<MainShell> {
         const SizedBox(height: 20),
 
         // SURVEILLANCE DES CUVES
-        const Text(
+        Text(
+          key: Reperes.cuves,
           'ÉTAT DES CUVES D’INDIGO & DE TEINTURE',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
+          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
         ),
         const SizedBox(height: 10),
 
@@ -1625,11 +1983,17 @@ class _MainShellState extends State<MainShell> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Lots assignés à l’étape $etape', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              Text(
+                'Lots assignés à l’étape $etape',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
+              ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(color: AppColors.secondaryFixed, borderRadius: BorderRadius.circular(10)),
-                child: const Text('Actif aujourd’hui', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFF7B290F))),
+                child: const Text(
+                  'Actif aujourd’hui',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF7B290F)),
+                ),
               ),
             ],
           ),
@@ -1639,45 +2003,50 @@ class _MainShellState extends State<MainShell> {
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text('Aucun lot à cette étape.', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
             ),
-          ...lots.map((lot) => Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: AppColors.surfaceContainerLow, borderRadius: BorderRadius.circular(12)),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(lot.id, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.secondary)),
-                          const SizedBox(height: 2),
-                          Text(lot.motif, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),
-                          const SizedBox(height: 2),
-                          Text('Artisan : ${lot.artisan} (${lot.metres} mètres)', style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
-                        ],
-                      ),
+          ...lots.map(
+            (lot) => Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: AppColors.surfaceContainerLow, borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          lot.id,
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.secondary),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          lot.motif,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary),
+                        ),
+                        const SizedBox(height: 2),
+                        Text('Artisan : ${lot.artisan} (${lot.metres} mètres)', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: () {
-                        final etapeAvant = lot.etape;
-                        _state.validerEtape(lot);
-                        afficherNotification(
-                          context,
-                          etapeAvant >= 5 ? '« ${lot.motif} » terminé, prêt pour la boutique !' : 'Lot passé à l’étape suivante avec succès',
-                        );
-                      },
-                      child: Text(lot.etape >= 5 ? 'Terminer' : 'Valider étape', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
-                  ],
-                ),
-              )),
+                    onPressed: () {
+                      final etapeAvant = lot.etape;
+                      _state.validerEtape(lot);
+                      afficherNotification(context, etapeAvant >= 5 ? '« ${lot.motif} » terminé, prêt pour la boutique !' : 'Lot passé à l’étape suivante avec succès');
+                    },
+                    child: Text(lot.etape >= 5 ? 'Terminer' : 'Valider étape', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -1708,22 +2077,14 @@ class _MainShellState extends State<MainShell> {
               children: [
                 Text(
                   number,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: isActive ? AppColors.secondaryFixed : AppColors.onSurfaceVariant,
-                  ),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isActive ? AppColors.secondaryFixed : AppColors.onSurfaceVariant),
                 ),
                 CircleAvatar(
                   radius: 10,
                   backgroundColor: isActive ? AppColors.secondary : AppColors.surfaceContainerHighest,
                   child: Text(
                     badge,
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                      color: isActive ? Colors.white : AppColors.onSurfaceVariant,
-                    ),
+                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: isActive ? Colors.white : AppColors.onSurfaceVariant),
                   ),
                 ),
               ],
@@ -1733,18 +2094,11 @@ class _MainShellState extends State<MainShell> {
               children: [
                 Text(
                   title,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: isActive ? Colors.white : AppColors.primary,
-                  ),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isActive ? Colors.white : AppColors.primary),
                 ),
                 Text(
                   sub,
-                  style: TextStyle(
-                    fontSize: 9,
-                    color: isActive ? AppColors.primaryFixedDim : AppColors.outline,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: isActive ? AppColors.primaryFixedDim : AppColors.outline),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1772,31 +2126,39 @@ class _MainShellState extends State<MainShell> {
             children: [
               Row(
                 children: [
-                  Container(width: 10, height: 10, decoration: BoxDecoration(color: couleur, shape: BoxShape.circle)),
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(color: couleur, shape: BoxShape.circle),
+                  ),
                   const SizedBox(width: 8),
-                  Text(nom, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary)),
+                  Text(
+                    nom,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary),
+                  ),
                 ],
               ),
-              Text('$temp°C', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary)),
+              Text(
+                '$temp°C',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.secondary),
+              ),
             ],
           ),
           const SizedBox(height: 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Niveau du bain : $niveau%', style: const TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant)),
-              Text(statut, style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: couleur)),
+              Text('Niveau du bain : $niveau%', style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+              Text(
+                statut,
+                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: couleur),
+              ),
             ],
           ),
           const SizedBox(height: 6),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: niveau / 100,
-              minHeight: 6,
-              backgroundColor: Colors.grey.shade200,
-              valueColor: AlwaysStoppedAnimation<Color>(couleur),
-            ),
+            child: LinearProgressIndicator(value: niveau / 100, minHeight: 6, backgroundColor: Colors.grey.shade200, valueColor: AlwaysStoppedAnimation<Color>(couleur)),
           ),
         ],
       ),
@@ -1816,11 +2178,7 @@ class _MainShellState extends State<MainShell> {
           key: Reperes.recetteCaisse,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.primaryContainer, AppColors.primary],
-            ),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.primaryContainer, AppColors.primary]),
             borderRadius: BorderRadius.circular(18),
             boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
           ),
@@ -1834,22 +2192,31 @@ class _MainShellState extends State<MainShell> {
                     children: [
                       Icon(Icons.storefront, color: AppColors.tertiaryFixedDim, size: 16),
                       SizedBox(width: 6),
-                      Text('RECETTE DU JOUR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white70)),
+                      Text(
+                        'RECETTE DU JOUR',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white70),
+                      ),
                     ],
                   ),
-                  Text('Aujourd’hui', style: TextStyle(color: Color(0xFF6EE7B7), fontSize: 10, fontWeight: FontWeight.bold)),
+                  Text(
+                    'Aujourd’hui',
+                    style: TextStyle(color: Color(0xFF6EE7B7), fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
               PulsationSurChangement(
                 declencheur: _state.recetteDuJour,
-                child: Text('${_fcfa(_state.recetteDuJour)} FCFA', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white)),
+                child: Text(
+                  '${_fcfa(_state.recetteDuJour)} FCFA',
+                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white),
+                ),
               ),
               Text(
                 _state.ventesDuJour.isEmpty
                     ? 'Aucune vente enregistrée aujourd’hui'
                     : '${_state.ventesDuJour.length} vente${_state.ventesDuJour.length > 1 ? 's' : ''} enregistrée${_state.ventesDuJour.length > 1 ? 's' : ''} sur ce téléphone',
-                style: const TextStyle(fontSize: 10, color: AppColors.primaryFixedDim),
+                style: const TextStyle(fontSize: 11, color: AppColors.primaryFixedDim),
               ),
               const SizedBox(height: 12),
               Row(
@@ -1857,16 +2224,16 @@ class _MainShellState extends State<MainShell> {
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Grossistes', style: TextStyle(fontSize: 10, color: AppColors.secondaryFixed)),
-                          Text('${_state.piecesGrosDuJour} pièce${_state.piecesGrosDuJour > 1 ? 's' : ''}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
-                          Text('${_yardsVendus(_state.ventesDuJour.where((v) => v.regime == 'gros'))} yards', style: const TextStyle(fontSize: 9, color: Colors.white70)),
+                          const Text('Grossistes', style: TextStyle(fontSize: 11, color: AppColors.secondaryFixed)),
+                          Text(
+                            '${_state.piecesGrosDuJour} pièce${_state.piecesGrosDuJour > 1 ? 's' : ''}',
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                          ),
+                          Text('${_yardsVendus(_state.ventesDuJour.where((v) => v.regime == 'gros'))} yards', style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
                         ],
                       ),
                     ),
@@ -1875,16 +2242,16 @@ class _MainShellState extends State<MainShell> {
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Détail Boutique', style: TextStyle(fontSize: 10, color: AppColors.tertiaryFixedDim)),
-                          Text('${_state.piecesDetailDuJour} pièce${_state.piecesDetailDuJour > 1 ? 's' : ''}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
-                          Text('${_yardsVendus(_state.ventesDuJour.where((v) => v.regime != 'gros'))} yards vendus', style: const TextStyle(fontSize: 9, color: Colors.white70)),
+                          const Text('Détail Boutique', style: TextStyle(fontSize: 11, color: AppColors.tertiaryFixedDim)),
+                          Text(
+                            '${_state.piecesDetailDuJour} pièce${_state.piecesDetailDuJour > 1 ? 's' : ''}',
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                          ),
+                          Text('${_yardsVendus(_state.ventesDuJour.where((v) => v.regime != 'gros'))} yards vendus', style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
                         ],
                       ),
                     ),
@@ -1901,10 +2268,7 @@ class _MainShellState extends State<MainShell> {
         Container(
           key: Reperes.regimeTarif,
           padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(12),
-          ),
+          decoration: BoxDecoration(color: AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(12)),
           child: Row(
             children: [
               Expanded(
@@ -1920,11 +2284,7 @@ class _MainShellState extends State<MainShell> {
                     child: Center(
                       child: Text(
                         'Tarif Détail (1 - 2 pcs)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: _state.tarifRegime == 'detail' ? AppColors.secondary : AppColors.onSurfaceVariant,
-                        ),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _state.tarifRegime == 'detail' ? AppColors.secondary : AppColors.onSurfaceVariant),
                       ),
                     ),
                   ),
@@ -1943,11 +2303,7 @@ class _MainShellState extends State<MainShell> {
                     child: Center(
                       child: Text(
                         'Tarif Gros (-25% dès 3y)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: _state.tarifRegime == 'gros' ? AppColors.secondary : AppColors.onSurfaceVariant,
-                        ),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _state.tarifRegime == 'gros' ? AppColors.secondary : AppColors.onSurfaceVariant),
                       ),
                     ),
                   ),
@@ -1963,8 +2319,14 @@ class _MainShellState extends State<MainShell> {
         const Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Articles Disponibles', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
-            Text('Comptoir Bassam', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary)),
+            Text(
+              'Articles Disponibles',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
+            ),
+            Text(
+              'Comptoir Bassam',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.secondary),
+            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -1972,12 +2334,7 @@ class _MainShellState extends State<MainShell> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: _state.pieces.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 0.68,
-          ),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.68),
           itemBuilder: (ctx, i) {
             final piece = _state.pieces[i];
             return ApparitionDecalee(
@@ -2000,20 +2357,17 @@ class _MainShellState extends State<MainShell> {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            Hero(
-                              tag: 'photo-${piece.id}',
-                              child: ImagePiece(piece.imageUri),
-                            ),
+                            Hero(tag: 'photo-${piece.id}', child: ImagePiece(piece.imageUri)),
                             Positioned(
                               top: 8,
                               left: 8,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.92),
-                                  borderRadius: BorderRadius.circular(8),
+                                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(8)),
+                                child: Text(
+                                  piece.etiquette,
+                                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                                 ),
-                                child: Text(piece.etiquette, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.primary)),
                               ),
                             ),
                             if (piece.enAlerte)
@@ -2023,7 +2377,10 @@ class _MainShellState extends State<MainShell> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                                   decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(8)),
-                                  child: Text('${piece.stock} restant${piece.stock > 1 ? 's' : ''}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
+                                  child: Text(
+                                    '${piece.stock} restant${piece.stock > 1 ? 's' : ''}',
+                                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white),
+                                  ),
                                 ),
                               ),
                           ],
@@ -2034,19 +2391,31 @@ class _MainShellState extends State<MainShell> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(piece.nom, maxLines: 2, overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, height: 1.2, color: AppColors.primary)),
+                            Text(
+                              piece.nom,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, height: 1.2, color: AppColors.primary),
+                            ),
                             const SizedBox(height: 2),
-                            Text(piece.longueur, style: const TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant)),
+                            Text(piece.longueur, style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
                             const SizedBox(height: 6),
                             Row(
                               children: [
                                 Expanded(
                                   child: Text.rich(
-                                    TextSpan(children: [
-                                      TextSpan(text: '${piece.prixUnitaire}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.secondary)),
-                                      const TextSpan(text: ' F', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.secondary)),
-                                    ]),
+                                    TextSpan(
+                                      children: [
+                                        TextSpan(
+                                          text: _fcfa(piece.prixUnitaire),
+                                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.secondary),
+                                        ),
+                                        const TextSpan(
+                                          text: ' F',
+                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.secondary),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                                 Material(
@@ -2079,19 +2448,19 @@ class _MainShellState extends State<MainShell> {
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(18),
-            ),
+            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(18)),
             child: Column(
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('${_state.panier.length} article(s) au panier', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                    Text('${_state.panier.length} article(s) au panier', style: const TextStyle(color: Colors.white70, fontSize: 12)),
                     PulsationSurChangement(
                       declencheur: _state.totalCaisse,
-                      child: Text('${_state.totalCaisse} FCFA', style: const TextStyle(color: AppColors.secondaryFixed, fontWeight: FontWeight.w900, fontSize: 16)),
+                      child: Text(
+                        '${_state.totalCaisse} FCFA',
+                        style: const TextStyle(color: AppColors.secondaryFixed, fontWeight: FontWeight.w900, fontSize: 16),
+                      ),
                     ),
                   ],
                 ),
@@ -2106,7 +2475,7 @@ class _MainShellState extends State<MainShell> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: () => _showPaiementModal(),
-                    child: const Text('ENCAISSER (CASH / MOBILE MONEY)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                    child: const Text('ENCAISSER (CASH / MOBILE MONEY)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                   ),
                 ),
               ],
@@ -2136,32 +2505,52 @@ class _MainShellState extends State<MainShell> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Règlement Caisse', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                      const Text(
+                        'Règlement Caisse',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary),
+                      ),
                       IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
                     ],
                   ),
                   const Divider(),
                   // Récap panier
-                  ..._state.panier.map((ligne) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(child: Text('${ligne.piece.nom} × ${ligne.quantite}', style: const TextStyle(fontSize: 12, color: AppColors.onSurface), overflow: TextOverflow.ellipsis)),
-                        Text('${ligne.total} FCFA', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                      ],
+                  ..._state.panier.map(
+                    (ligne) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${ligne.piece.nom} × ${ligne.quantite}',
+                              style: const TextStyle(fontSize: 12, color: AppColors.onSurface),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(
+                            '${ligne.total} FCFA',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                          ),
+                        ],
+                      ),
                     ),
-                  )),
+                  ),
                   const Divider(),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text('TOTAL À PAYER', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                      Text('${_state.totalCaisse} FCFA', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.secondary)),
+                      Text(
+                        '${_state.totalCaisse} FCFA',
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.secondary),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text('MODE DE PAIEMENT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant)),
+                  const Text(
+                    'MODE DE PAIEMENT',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant),
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -2179,7 +2568,10 @@ class _MainShellState extends State<MainShell> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text('WHATSAPP DU CLIENT (OPTIONNEL)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant)),
+                  const Text(
+                    'WHATSAPP DU CLIENT (OPTIONNEL)',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant),
+                  ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: telClientCtrl,
@@ -2208,12 +2600,7 @@ class _MainShellState extends State<MainShell> {
                         final totalSnapshot = _state.totalCaisse;
                         final telClient = telClientCtrl.text.trim();
                         if (modePaiement == 'wave' || modePaiement == 'orange') {
-                          final recu = await showPaiementMobileSheet(
-                            context,
-                            mode: modePaiement,
-                            montant: totalSnapshot,
-                            telClient: telClient,
-                          );
+                          final recu = await showPaiementMobileSheet(context, mode: modePaiement, montant: totalSnapshot, telClient: telClient);
                           if (!recu) return; // paiement annulé : on reste sur le règlement
                         }
                         if (ctx.mounted) Navigator.pop(ctx);
@@ -2250,7 +2637,10 @@ class _MainShellState extends State<MainShell> {
           children: [
             Icon(icon, color: actif ? Colors.white : AppColors.onSurfaceVariant, size: 22),
             const SizedBox(height: 4),
-            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: actif ? Colors.white : AppColors.onSurfaceVariant)),
+            Text(
+              label,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: actif ? Colors.white : AppColors.onSurfaceVariant),
+            ),
           ],
         ),
       ),
@@ -2262,39 +2652,44 @@ class _MainShellState extends State<MainShell> {
   // ==========================================
   // Photo d'une pièce en grand (avec transition Hero depuis le catalogue)
   void _afficherPhotoPiece(dynamic piece) {
-    Navigator.of(context).push(PageRouteBuilder(
-      opaque: false,
-      barrierColor: Colors.black87,
-      barrierDismissible: true,
-      transitionDuration: const Duration(milliseconds: 350),
-      pageBuilder: (ctx, anim, _) => FadeTransition(
-        opacity: anim,
-        child: GestureDetector(
-          onTap: () => Navigator.pop(ctx),
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            body: SafeArea(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Hero(
-                    tag: 'photo-${piece.id}',
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: ImagePiece(piece.imageUri, fit: BoxFit.contain),
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        opaque: false,
+        barrierColor: Colors.black87,
+        barrierDismissible: true,
+        transitionDuration: const Duration(milliseconds: 350),
+        pageBuilder: (ctx, anim, _) => FadeTransition(
+          opacity: anim,
+          child: GestureDetector(
+            onTap: () => Navigator.pop(ctx),
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              body: SafeArea(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Hero(
+                      tag: 'photo-${piece.id}',
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: ImagePiece(piece.imageUri, fit: BoxFit.contain),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(piece.nom, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Text('${piece.longueur} · ${piece.prixUnitaire} FCFA', style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                ],
+                    const SizedBox(height: 16),
+                    Text(
+                      piece.nom,
+                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 4),
+                    Text('${piece.longueur} · ${_fcfa(piece.prixUnitaire)} FCFA', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
   }
 
   Widget _buildVitrineView() {
@@ -2309,11 +2704,7 @@ class _MainShellState extends State<MainShell> {
           child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFFFE3CC), Color(0xFFF8C9A8)],
-              ),
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFE3CC), Color(0xFFF8C9A8)]),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Column(
@@ -2328,10 +2719,19 @@ class _MainShellState extends State<MainShell> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('J.COCO', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF1B1B1B), letterSpacing: 1)),
-                            Text('ART BATIK · GRAND-BASSAM', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.secondary, letterSpacing: 1.4)),
+                            Text(
+                              'J.COCO',
+                              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF1B1B1B), letterSpacing: 1),
+                            ),
+                            Text(
+                              'ART BATIK · GRAND-BASSAM',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.secondary, letterSpacing: 1.4),
+                            ),
                             SizedBox(height: 4),
-                            Text('L’art du batik, l’âme de nos cultures', style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Color(0xFF5C3327))),
+                            Text(
+                              'L’art du batik, l’âme de nos cultures',
+                              style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Color(0xFF5C3327)),
+                            ),
                           ],
                         ),
                       ),
@@ -2359,7 +2759,10 @@ class _MainShellState extends State<MainShell> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                         decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(12)),
-                        child: const Text('@atelier.batik.jcoco', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                        child: const Text(
+                          '@atelier.batik.jcoco',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                        ),
                       ),
                     ],
                   ),
@@ -2370,19 +2773,17 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 16),
-        const Text('NOS CRÉATIONS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6)),
+        const Text(
+          'NOS CRÉATIONS',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
+        ),
         const SizedBox(height: 10),
         GridView.builder(
           key: Reperes.vitrineGalerie,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: AppImages.galerie.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1,
-          ),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1),
           itemBuilder: (ctx, i) => ApparitionDecalee(
             index: i + 1,
             child: ClipRRect(
@@ -2394,7 +2795,7 @@ class _MainShellState extends State<MainShell> {
         const SizedBox(height: 16),
         const Text(
           'VITRINE & SITE WEB J.COCO',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
         ),
         const SizedBox(height: 12),
         Container(
@@ -2415,23 +2816,26 @@ class _MainShellState extends State<MainShell> {
                     children: [
                       Icon(Icons.public, color: AppColors.primary, size: 20),
                       SizedBox(width: 8),
-                      Text('www.jcoco-batik.ci', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primary)),
+                      Text(
+                        'www.jcoco-batik.ci',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primary),
+                      ),
                     ],
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.emeraldSuccess.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+                    decoration: BoxDecoration(color: AppColors.emeraldSuccess.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                    child: const Text(
+                      'En Ligne',
+                      style: TextStyle(color: AppColors.emeraldSuccess, fontSize: 11, fontWeight: FontWeight.bold),
                     ),
-                    child: const Text('En Ligne', style: TextStyle(color: AppColors.emeraldSuccess, fontSize: 10, fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               const Text(
                 'Plateforme vitrine de l’atelier de Grand-Bassam présentant les créations textiles, les réservations d’ateliers d’initiation et les demandes de partenariats de mode.',
-                style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant, height: 1.4),
+                style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant, height: 1.4),
               ),
               const SizedBox(height: 16),
               Row(
@@ -2448,7 +2852,7 @@ class _MainShellState extends State<MainShell> {
                         afficherNotification(context, 'Ouverture du site web J.COCO...');
                       },
                       icon: const Icon(Icons.open_in_new, size: 16),
-                      label: const Text('VISITER LE SITE WEB', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      label: const Text('VISITER LE SITE WEB', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -2488,7 +2892,8 @@ class _MainShellState extends State<MainShell> {
             children: [
               // Poignée
               Container(
-                width: 40, height: 4,
+                width: 40,
+                height: 4,
                 margin: const EdgeInsets.only(bottom: 20),
                 decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
               ),
@@ -2496,34 +2901,42 @@ class _MainShellState extends State<MainShell> {
               Row(
                 children: [
                   Container(
-                    width: 54, height: 54,
+                    width: 54,
+                    height: 54,
                     decoration: BoxDecoration(
                       color: AppColors.secondary,
                       shape: BoxShape.circle,
                       border: Border.all(color: AppColors.secondaryFixed, width: 2),
                     ),
                     child: Center(
-                      child: Text(_initiales, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+                      child: Text(
+                        _initiales,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_nomGerant, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary), overflow: TextOverflow.ellipsis),
-                      const Text('Gérant · Atelier J.COCO Bassam', style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppColors.emeraldSuccess.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _nomGerant,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary),
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        child: const Text('● Session Active', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.emeraldSuccess)),
-                      ),
-                    ],
-                  ),
+                        const Text('Gérant · Atelier J.COCO Bassam', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(color: AppColors.emeraldSuccess.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                          child: const Text(
+                            '● Session Active',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.emeraldSuccess),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -2531,12 +2944,13 @@ class _MainShellState extends State<MainShell> {
               const Divider(),
               ListTile(
                 leading: Container(
-                  width: 36, height: 36,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(color: AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(10)),
                   child: const Icon(Icons.person_outline, color: AppColors.primary, size: 20),
                 ),
                 title: const Text('Mon Profil', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                subtitle: Text(widget.telephoneGerant.isEmpty ? '—' : widget.telephoneGerant, style: const TextStyle(fontSize: 11)),
+                subtitle: Text(widget.telephoneGerant.isEmpty ? '—' : widget.telephoneGerant, style: const TextStyle(fontSize: 12)),
                 trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -2545,15 +2959,13 @@ class _MainShellState extends State<MainShell> {
               ),
               ListTile(
                 leading: Container(
-                  width: 36, height: 36,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(color: AppColors.secondaryFixed, borderRadius: BorderRadius.circular(10)),
                   child: const Icon(Icons.school_outlined, color: AppColors.secondary, size: 20),
                 ),
                 title: const Text('Tutoriels', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                subtitle: Text(
-                  '${_state.tutosVus.length} / ${tousLesTutoriels.length} suivis · un guide par fonctionnalité',
-                  style: const TextStyle(fontSize: 11),
-                ),
+                subtitle: Text('${_state.tutosVus.length} / ${tousLesTutoriels.length} suivis · un guide par fonctionnalité', style: const TextStyle(fontSize: 12)),
                 trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -2562,7 +2974,8 @@ class _MainShellState extends State<MainShell> {
               ),
               ListTile(
                 leading: Container(
-                  width: 36, height: 36,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(color: AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(10)),
                   child: const Icon(Icons.lock_outline, color: AppColors.primary, size: 20),
                 ),
@@ -2583,13 +2996,13 @@ class _MainShellState extends State<MainShell> {
                       var actif = infos?.biometrieActivee ?? false;
                       return SwitchListTile.adaptive(
                         secondary: Container(
-                          width: 36, height: 36,
+                          width: 36,
+                          height: 36,
                           decoration: BoxDecoration(color: AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(10)),
                           child: const Icon(Icons.fingerprint, color: AppColors.primary, size: 20),
                         ),
                         title: const Text('Connexion par empreinte', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                        subtitle: Text(dispo ? 'Ouvrir l’atelier d’un simple geste' : 'Aucune empreinte configurée sur ce téléphone',
-                            style: const TextStyle(fontSize: 11)),
+                        subtitle: Text(dispo ? 'Ouvrir l’atelier d’un simple geste' : 'Aucune empreinte configurée sur ce téléphone', style: const TextStyle(fontSize: 12)),
                         value: actif,
                         activeThumbColor: AppColors.secondary,
                         onChanged: !dispo || infos == null
@@ -2608,12 +3021,13 @@ class _MainShellState extends State<MainShell> {
               ),
               ListTile(
                 leading: Container(
-                  width: 36, height: 36,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(color: AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(10)),
                   child: const Icon(Icons.bar_chart_rounded, color: AppColors.primary, size: 20),
                 ),
                 title: const Text('Historique & statistiques', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                subtitle: const Text('Recette, gros / détail, meilleures ventes', style: TextStyle(fontSize: 11)),
+                subtitle: const Text('Recette, gros / détail, meilleures ventes', style: TextStyle(fontSize: 12)),
                 trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -2622,12 +3036,13 @@ class _MainShellState extends State<MainShell> {
               ),
               ListTile(
                 leading: Container(
-                  width: 36, height: 36,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(color: AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(10)),
                   child: const Icon(Icons.cloud_upload_outlined, color: AppColors.primary, size: 20),
                 ),
                 title: const Text('Sauvegarde & restauration', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                subtitle: const Text('Envoyer toutes les données sur WhatsApp / Drive', style: TextStyle(fontSize: 11)),
+                subtitle: const Text('Envoyer toutes les données sur WhatsApp / Drive', style: TextStyle(fontSize: 12)),
                 trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -2636,12 +3051,16 @@ class _MainShellState extends State<MainShell> {
               ),
               ListTile(
                 leading: Container(
-                  width: 36, height: 36,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(color: AppColors.errorContainer, borderRadius: BorderRadius.circular(10)),
                   child: const Icon(Icons.logout, color: AppColors.error, size: 20),
                 ),
-                title: const Text('Se Déconnecter', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.error)),
-                subtitle: const Text("Fermer la session de l'atelier", style: TextStyle(fontSize: 11)),
+                title: const Text(
+                  'Se Déconnecter',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.error),
+                ),
+                subtitle: const Text("Fermer la session de l'atelier", style: TextStyle(fontSize: 12)),
                 onTap: () {
                   Navigator.pop(ctx);
                   _confirmerDeconnexion();
@@ -2660,11 +3079,11 @@ class _MainShellState extends State<MainShell> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text("Fermer l'Atelier ?", style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.primary)),
-        content: Text(
-          'Vous allez fermer la session de $_nomGerant.\nToutes les données non sauvegardées seront perdues.',
-          style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
+        title: const Text(
+          "Fermer l'Atelier ?",
+          style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.primary),
         ),
+        content: Text('Vous allez fermer la session de $_nomGerant.\nToutes les données non sauvegardées seront perdues.', style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -2678,10 +3097,7 @@ class _MainShellState extends State<MainShell> {
             ),
             onPressed: () {
               Navigator.pop(ctx);
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const AuthScreen()),
-                (route) => false,
-              );
+              Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const AuthScreen()), (route) => false);
             },
             child: const Text('Se Déconnecter', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
@@ -2722,7 +3138,8 @@ class _MainShellState extends State<MainShell> {
                     children: [
                       Center(
                         child: Container(
-                          width: 40, height: 4,
+                          width: 40,
+                          height: 4,
                           margin: const EdgeInsets.only(bottom: 16),
                           decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
                         ),
@@ -2733,7 +3150,8 @@ class _MainShellState extends State<MainShell> {
                           Row(
                             children: [
                               Container(
-                                width: 36, height: 36,
+                                width: 36,
+                                height: 36,
                                 decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
                                 child: const Icon(Icons.playlist_add, color: Colors.white, size: 18),
                               ),
@@ -2741,8 +3159,14 @@ class _MainShellState extends State<MainShell> {
                               const Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('ATELIER J.COCO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppColors.secondary, letterSpacing: 0.6)),
-                                  Text('Nouveau Lot Batik', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                                  Text(
+                                    'ATELIER J.COCO',
+                                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: AppColors.secondary, letterSpacing: 0.6),
+                                  ),
+                                  Text(
+                                    'Nouveau Lot Batik',
+                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary),
+                                  ),
                                 ],
                               ),
                             ],
@@ -2751,7 +3175,10 @@ class _MainShellState extends State<MainShell> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      const Text('MOTIF', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant)),
+                      const Text(
+                        'MOTIF',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant),
+                      ),
                       const SizedBox(height: 6),
                       DropdownButtonFormField<String>(
                         value: motifSelectionne,
@@ -2761,12 +3188,22 @@ class _MainShellState extends State<MainShell> {
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                         ),
-                        items: motifs.map((m) => DropdownMenuItem(value: m, child: Text(m, style: const TextStyle(fontSize: 13)))).toList(),
+                        items: motifs
+                            .map(
+                              (m) => DropdownMenuItem(
+                                value: m,
+                                child: Text(m, style: const TextStyle(fontSize: 13)),
+                              ),
+                            )
+                            .toList(),
                         onChanged: (v) => setModalState(() => motifSelectionne = v),
                         validator: (v) => v == null ? 'Sélectionnez un motif' : null,
                       ),
                       const SizedBox(height: 14),
-                      const Text('LONGUEUR (YARDS)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant)),
+                      const Text(
+                        'LONGUEUR (YARDS)',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant),
+                      ),
                       const SizedBox(height: 6),
                       Row(
                         children: [
@@ -2784,22 +3221,27 @@ class _MainShellState extends State<MainShell> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          ...['4', '6', '8'].map((y) => GestureDetector(
-                            onTap: () => setModalState(() => longueurController.text = y),
-                            child: Container(
-                              margin: const EdgeInsets.only(left: 4),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: longueurController.text == y ? AppColors.secondary : AppColors.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(8),
+                          ...['4', '6', '8'].map(
+                            (y) => GestureDetector(
+                              onTap: () => setModalState(() => longueurController.text = y),
+                              child: Container(
+                                margin: const EdgeInsets.only(left: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(color: longueurController.text == y ? AppColors.secondary : AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(8)),
+                                child: Text(
+                                  '$y Y',
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: longueurController.text == y ? Colors.white : AppColors.onSurfaceVariant),
+                                ),
                               ),
-                              child: Text('$y Y', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: longueurController.text == y ? Colors.white : AppColors.onSurfaceVariant)),
                             ),
-                          )),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 14),
-                      const Text('ARTISAN ASSIGNÉ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant)),
+                      const Text(
+                        'ARTISAN ASSIGNÉ',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant),
+                      ),
                       const SizedBox(height: 6),
                       DropdownButtonFormField<String>(
                         value: artisanSelectionne,
@@ -2809,12 +3251,22 @@ class _MainShellState extends State<MainShell> {
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                         ),
-                        items: artisans.map((a) => DropdownMenuItem(value: a, child: Text(a, style: const TextStyle(fontSize: 13)))).toList(),
+                        items: artisans
+                            .map(
+                              (a) => DropdownMenuItem(
+                                value: a,
+                                child: Text(a, style: const TextStyle(fontSize: 13)),
+                              ),
+                            )
+                            .toList(),
                         onChanged: (v) => setModalState(() => artisanSelectionne = v),
                         validator: (v) => v == null ? 'Assignez un artisan' : null,
                       ),
                       const SizedBox(height: 14),
-                      const Text("CUVE D'IMMERSION", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant)),
+                      const Text(
+                        "CUVE D'IMMERSION",
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant),
+                      ),
                       const SizedBox(height: 6),
                       DropdownButtonFormField<String>(
                         value: cuveSelectionnee,
@@ -2824,7 +3276,14 @@ class _MainShellState extends State<MainShell> {
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                         ),
-                        items: cuves.map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 12)))).toList(),
+                        items: cuves
+                            .map(
+                              (c) => DropdownMenuItem(
+                                value: c,
+                                child: Text(c, style: const TextStyle(fontSize: 12)),
+                              ),
+                            )
+                            .toList(),
                         onChanged: (v) => setModalState(() => cuveSelectionnee = v),
                         validator: (v) => v == null ? 'Choisissez une cuve' : null,
                       ),
@@ -2844,11 +3303,7 @@ class _MainShellState extends State<MainShell> {
                               final longueur = longueurController.text;
                               final artisan = artisanSelectionne!;
                               Navigator.pop(ctx);
-                              final lot = _state.lancerLot(
-                                motif: motif,
-                                artisan: artisan.split(' · ').first,
-                                metres: ((int.tryParse(longueur) ?? 4) * 0.9144).round(),
-                              );
+                              final lot = _state.lancerLot(motif: motif, artisan: artisan.split(' · ').first, metres: ((int.tryParse(longueur) ?? 4) * 0.9144).round());
                               _state.setSousOngletAtelier(0);
                               _state.setActiveTab(2);
                               afficherNotification(context, 'Lot ${lot.id} « $motif » lancé à l’étape Prépa');
@@ -2876,12 +3331,7 @@ class _MainShellState extends State<MainShell> {
     final now = DateTime.now();
     final dateStr = '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
     final heureStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-    const libellesModes = {
-      'especes': 'Espèces (Cash)',
-      'wave': 'Wave',
-      'orange': 'Orange Money',
-      'moov': 'Moov Money',
-    };
+    const libellesModes = {'especes': 'Espèces (Cash)', 'wave': 'Wave', 'orange': 'Orange Money', 'moov': 'Moov Money'};
     final modeLabel = libellesModes[modePaiement] ?? modePaiement;
     final numRecu = 'JC-${now.millisecondsSinceEpoch.toString().substring(7)}';
 
@@ -2903,7 +3353,8 @@ class _MainShellState extends State<MainShell> {
                 child: Column(
                   children: [
                     Container(
-                      width: 40, height: 4,
+                      width: 40,
+                      height: 4,
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
                     ),
@@ -2912,7 +3363,10 @@ class _MainShellState extends State<MainShell> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Reçu de Vente', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                          const Text(
+                            'Reçu de Vente',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary),
+                          ),
                           IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
                         ],
                       ),
@@ -2939,16 +3393,22 @@ class _MainShellState extends State<MainShell> {
                               ),
                               child: Column(
                                 children: [
-                                  const Text('★ J.COCO ATELIER BATIK ★', style: TextStyle(color: AppColors.secondaryFixed, fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 1.0)),
+                                  const Text(
+                                    '★ J.COCO ATELIER BATIK ★',
+                                    style: TextStyle(color: AppColors.secondaryFixed, fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 1.0),
+                                  ),
                                   const SizedBox(height: 2),
-                                  const Text("Grand-Bassam, Côte d'Ivoire", style: TextStyle(color: Colors.white70, fontSize: 11)),
-                                  const Text('Tél : +225 01 60 84 53 04', style: TextStyle(color: Colors.white60, fontSize: 10)),
+                                  const Text("Grand-Bassam, Côte d'Ivoire", style: TextStyle(color: Colors.white70, fontSize: 12)),
+                                  const Text('Tél : +225 01 60 84 53 04', style: TextStyle(color: Colors.white60, fontSize: 11)),
                                   const SizedBox(height: 10),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Text('N° $numRecu', style: const TextStyle(color: AppColors.primaryFixedDim, fontSize: 10, fontWeight: FontWeight.bold)),
-                                      Text('$dateStr  $heureStr', style: const TextStyle(color: AppColors.primaryFixedDim, fontSize: 10)),
+                                      Text(
+                                        'N° $numRecu',
+                                        style: const TextStyle(color: AppColors.primaryFixedDim, fontSize: 11, fontWeight: FontWeight.bold),
+                                      ),
+                                      Text('$dateStr  $heureStr', style: const TextStyle(color: AppColors.primaryFixedDim, fontSize: 11)),
                                     ],
                                   ),
                                 ],
@@ -2956,9 +3416,7 @@ class _MainShellState extends State<MainShell> {
                             ),
                             // Découpe zigzag simulée
                             Row(
-                              children: List.generate(20, (i) => Expanded(
-                                child: Container(height: 6, color: i.isEven ? const Color(0xFFFFFBF4) : AppColors.primary),
-                              )),
+                              children: List.generate(20, (i) => Expanded(child: Container(height: 6, color: i.isEven ? const Color(0xFFFFFBF4) : AppColors.primary))),
                             ),
                             // Corps du ticket
                             Padding(
@@ -2966,36 +3424,71 @@ class _MainShellState extends State<MainShell> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('ARTICLES', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant)),
+                                  const Text(
+                                    'ARTICLES',
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant),
+                                  ),
                                   const SizedBox(height: 8),
                                   const Divider(height: 1),
                                   const SizedBox(height: 8),
-                                  ...panier.map((ligne) => Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 4),
-                                    child: Row(
-                                      children: [
-                                        Expanded(flex: 3, child: Text(ligne.piece.nom, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary), overflow: TextOverflow.ellipsis)),
-                                        Expanded(flex: 1, child: Text('× ${ligne.quantite}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant))),
-                                        Expanded(flex: 2, child: Text('${ligne.total} F', textAlign: TextAlign.right, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary))),
-                                      ],
+                                  ...panier.map(
+                                    (ligne) => Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 4),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            flex: 3,
+                                            child: Text(
+                                              ligne.piece.nom,
+                                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          Expanded(
+                                            flex: 1,
+                                            child: Text(
+                                              '× ${ligne.quantite}',
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
+                                            ),
+                                          ),
+                                          Expanded(
+                                            flex: 2,
+                                            child: Text(
+                                              '${ligne.total} F',
+                                              textAlign: TextAlign.right,
+                                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  )),
+                                  ),
                                   const SizedBox(height: 8),
                                   const Divider(height: 1, color: Colors.black26),
                                   const SizedBox(height: 10),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      const Text('TOTAL PAYÉ', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
-                                      Text('$total FCFA', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.secondary)),
+                                      const Text(
+                                        'TOTAL PAYÉ',
+                                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary),
+                                      ),
+                                      Text(
+                                        '$total FCFA',
+                                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.secondary),
+                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 8),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      const Text('Mode de paiement', style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
-                                      Text(modeLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                                      const Text('Mode de paiement', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                                      Text(
+                                        modeLabel,
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                      ),
                                     ],
                                   ),
                                   if (telClient.isNotEmpty) ...[
@@ -3003,24 +3496,32 @@ class _MainShellState extends State<MainShell> {
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        const Text('Client (WhatsApp)', style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
-                                        Text(telClient, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                                        const Text('Client (WhatsApp)', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                                        Text(
+                                          telClient,
+                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                        ),
                                       ],
                                     ),
                                   ],
                                   const SizedBox(height: 16),
-                                  const Center(child: Text('- - - - - - - - - - - - - - -', style: TextStyle(color: Colors.grey, letterSpacing: 2, fontSize: 10))),
+                                  const Center(
+                                    child: Text('- - - - - - - - - - - - - - -', style: TextStyle(color: Colors.grey, letterSpacing: 2, fontSize: 11)),
+                                  ),
                                   const SizedBox(height: 8),
                                   const Center(
                                     child: Text(
                                       'Merci pour votre confiance !\nArtisanat authentique de Grand-Bassam',
                                       textAlign: TextAlign.center,
-                                      style: TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant, height: 1.5),
+                                      style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant, height: 1.5),
                                     ),
                                   ),
                                   const SizedBox(height: 4),
                                   const Center(
-                                    child: Text('www.jcoco-batik.ci', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.secondary)),
+                                    child: Text(
+                                      'www.jcoco-batik.ci',
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -3045,10 +3546,9 @@ class _MainShellState extends State<MainShell> {
                               onPressed: () async {
                                 final numero = telClient.isNotEmpty ? telClient : await _demanderNumeroClient();
                                 if (numero == null || !mounted) return;
-                                final lignes = panier
-                                    .map((l) => '• ${l.piece.nom} × ${l.quantite} : ${l.total} FCFA')
-                                    .join('\n');
-                                final message = '★ J.COCO ATELIER BATIK ★\n'
+                                final lignes = panier.map((l) => '• ${l.piece.nom} × ${l.quantite} : ${l.total} FCFA').join('\n');
+                                final message =
+                                    '★ J.COCO ATELIER BATIK ★\n'
                                     'Reçu N° $numRecu du $dateStr à $heureStr\n\n'
                                     '$lignes\n\n'
                                     'TOTAL PAYÉ : $total FCFA\n'
@@ -3072,7 +3572,10 @@ class _MainShellState extends State<MainShell> {
                               ),
                               onPressed: () => Navigator.pop(ctx),
                               icon: const Icon(Icons.add_shopping_cart, size: 16, color: AppColors.primary),
-                              label: const Text('Nouvelle Vente', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                              label: const Text(
+                                'Nouvelle Vente',
+                                style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                              ),
                             ),
                           ),
                         ],
