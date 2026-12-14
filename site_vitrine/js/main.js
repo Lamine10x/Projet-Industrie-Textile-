@@ -1,4 +1,4 @@
-/* J.COCO Atelier Batik — comportement du site vitrine. */
+/* J.COCO Atelier Batik — comportement du site vitrine (version ZCode). */
 (function () {
   "use strict";
   var C = window.JCOCO;
@@ -14,8 +14,9 @@
     if (!w) window.location.href = url;
   }
   function fcfa(n) {
-    return n.toLocaleString("fr-FR").replace(/ | /g, " ") + " FCFA";
+    return n.toLocaleString("fr-FR").replace(/\u202f| /g, "\u00a0") + "\u00a0FCFA";
   }
+  function nombre(n) { return n.toLocaleString("fr-FR").replace(/\u202f| /g, "\u00a0"); }
   function echapper(t) {
     return String(t).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -32,109 +33,47 @@
   var insta = $("#lien-insta");
   insta.href = "https://www.instagram.com/" + C.instagram + "/";
   insta.textContent = "@" + C.instagram;
+  var nomInsta = "@" + C.instagram;
+  ["#insta-nom", "#lien-insta-pied"].forEach(function (s) {
+    var el = $(s);
+    if (!el) return;
+    el.textContent = s === "#insta-nom" ? nomInsta : "Instagram · " + nomInsta;
+    el.href = "https://www.instagram.com/" + C.instagram + "/";
+  });
+  ["#lien-email", "#pied-email"].forEach(function (s) {
+    var a = $(s);
+    a.href = "mailto:" + C.email + "?subject=" + encodeURIComponent("Demande depuis le site J.COCO");
+    a.textContent = C.email;
+  });
   $("#texte-ville").textContent = C.ville;
   $("#texte-adresse").textContent = C.plusCode;
   $("#lien-itineraire").href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(C.gps);
   $("#lien-fiche").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(C.ficheGoogle);
   $("#annee").textContent = new Date().getFullYear();
 
-  // ------------------------------------------------ menu téléphone
+  // Photo « polaroid » de l'accueil (modifiable dans config.js › hero).
+  var polaroid = $(".accueil__polaroid");
+  if (C.hero && C.hero.polaroid) polaroid.src = C.hero.polaroid;
+
+  // ------------------------------------------------ menu téléphone (panneau plein écran)
   var boutonMenu = $(".menu-bouton"), menu = $("#menu");
   function fermerMenu() {
     menu.classList.remove("ouvert");
     boutonMenu.setAttribute("aria-expanded", "false");
     boutonMenu.setAttribute("aria-label", "Ouvrir le menu");
+    document.body.classList.remove("menu-ouvert");
   }
   boutonMenu.addEventListener("click", function () {
     var ouvert = menu.classList.toggle("ouvert");
     boutonMenu.setAttribute("aria-expanded", String(ouvert));
     boutonMenu.setAttribute("aria-label", ouvert ? "Fermer le menu" : "Ouvrir le menu");
+    document.body.classList.toggle("menu-ouvert", ouvert);
   });
   $$("a", menu).forEach(function (a) { a.addEventListener("click", fermerMenu); });
 
-  // ------------------------------------------------ galerie
-  var liste = $("#galerie-liste");
-  liste.innerHTML = C.creations.map(function (p, i) {
-    return '<li data-categorie="' + echapper(p.categorie) + '">' +
-      '<button class="piece" type="button" data-index="' + i + '" aria-label="Agrandir : ' + echapper(p.titre) + '">' +
-      '<span class="piece__image"><img src="' + echapper(p.image) + '" alt="' + echapper(p.titre + " — " + p.detail) + '" loading="lazy">' +
-      (p.etiquette ? '<span class="piece__etiquette">' + echapper(p.etiquette) + "</span>" : "") + "</span>" +
-      '<span class="piece__texte"><strong>' + echapper(p.titre) + "</strong><span>" + echapper(p.detail) + "</span></span>" +
-      "</button></li>";
-  }).join("");
-
-  $$(".filtre").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var f = b.getAttribute("data-filtre");
-      $$(".filtre").forEach(function (x) {
-        x.classList.toggle("actif", x === b);
-        x.setAttribute("aria-pressed", String(x === b));
-      });
-      filtrer(f);
-    });
-  });
-
-  // ------------------------------------------------ agrandissement
-  var zoom = $("#zoom"), courant = 0;
-  function visibles() {
-    return $$("li:not([hidden]) .piece", liste).map(function (b) { return Number(b.getAttribute("data-index")); });
-  }
-  function afficher(i) {
-    var p = C.creations[i];
-    courant = i;
-    var img = $("#zoom-img");
-    img.classList.remove("change");
-    void img.offsetWidth;
-    img.classList.add("change");
-    img.src = p.image;
-    $("#zoom-img").alt = p.titre + " — " + p.detail;
-    $("#zoom-titre").textContent = p.titre;
-    $("#zoom-detail").textContent = p.detail;
-    var wa = $("#zoom-wa");
-    if (p.categorie === "atelier") {
-      wa.textContent = "Réserver un atelier";
-      wa.href = "#ateliers";
-      wa.removeAttribute("target");
-    } else {
-      wa.textContent = "Demander cette pièce";
-      wa.href = lienWhatsApp("Bonjour J.COCO, je suis intéressé(e) par la pièce « " + p.titre + " » vue sur votre site. Est-elle disponible ?");
-      wa.target = "_blank";
-      wa.rel = "noopener";
-    }
-  }
-  function decaler(pas) {
-    var v = visibles(), pos = v.indexOf(courant);
-    afficher(v[(pos + pas + v.length) % v.length]);
-  }
-  liste.addEventListener("click", function (e) {
-    var b = e.target.closest(".piece");
-    if (!b) return;
-    afficher(Number(b.getAttribute("data-index")));
-    if (typeof zoom.showModal === "function") zoom.showModal(); else zoom.setAttribute("open", "");
-  });
-  function fermerZoom() { if (zoom.open) zoom.close ? zoom.close() : zoom.removeAttribute("open"); }
-  $("#zoom-fermer").addEventListener("click", fermerZoom);
-  $("#zoom-prec").addEventListener("click", function () { decaler(-1); });
-  $("#zoom-suiv").addEventListener("click", function () { decaler(1); });
-  $("#zoom-wa").addEventListener("click", function () { if (this.getAttribute("href") === "#ateliers") fermerZoom(); });
-  zoom.addEventListener("click", function (e) { if (e.target === zoom) fermerZoom(); });
-  zoom.addEventListener("keydown", function (e) {
-    if (e.key === "ArrowLeft") decaler(-1);
-    if (e.key === "ArrowRight") decaler(1);
-  });
-  // Glisser du doigt pour changer de photo.
-  var departX = null;
-  zoom.addEventListener("touchstart", function (e) { departX = e.touches[0].clientX; }, { passive: true });
-  zoom.addEventListener("touchend", function (e) {
-    if (departX === null) return;
-    var dx = e.changedTouches[0].clientX - departX;
-    if (Math.abs(dx) > 50) decaler(dx < 0 ? 1 : -1);
-    departX = null;
-  });
-
   // ------------------------------------------------ vidéos Instagram
-  // Chaque reel est affiché dans un cadre Instagram direct (sans script externe, que
-  // certains navigateurs bloquent), chargé seulement à l'approche de la section.
+  // Chaque reel est affiché dans un cadre Instagram direct, chargé seulement
+  // à l'approche de la section (ouvert en un clic si le navigateur le bloque).
   var listeVideos = $("#videos-liste");
   var fleurAttente = '<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6"><ellipse cx="50" cy="27" rx="13" ry="22"/><ellipse cx="50" cy="73" rx="13" ry="22"/><ellipse cx="27" cy="50" rx="22" ry="13"/><ellipse cx="73" cy="50" rx="22" ry="13"/></g></svg>';
   listeVideos.innerHTML = (C.videos || []).map(function (url, i) {
@@ -158,7 +97,6 @@
       ifr.allow = "autoplay; encrypted-media; picture-in-picture; clipboard-write";
       ifr.addEventListener("load", function () { li.classList.add("charge"); });
       li.querySelector(".video__cadre").appendChild(ifr);
-      // Si le cadre est bloqué par le navigateur, on propose le lien à la place de l'attente.
       setTimeout(function () { if (!li.classList.contains("charge")) li.classList.add("bloque"); }, 9000);
     });
   }
@@ -189,44 +127,83 @@
   window.addEventListener("resize", majFleches);
   majFleches();
 
-  // ------------------------------------------------ formules et réservation
-  var choix = $("#choix-formule");
-  $("#formules").innerHTML = C.formules.map(function (f) {
+  // ------------------------------------------------ ateliers : tarifs, déroulé, techniques, mosaïque
+  var A = C.ateliers;
+  $("#prix-adulte").textContent = nombre(A.adulte);
+  $("#prix-enfant").textContent = nombre(A.enfant);
+  $$('[data-prix="adulte"]').forEach(function (el) { el.textContent = nombre(A.adulte); });
+  $$('[data-prix="enfant"]').forEach(function (el) { el.textContent = nombre(A.enfant); });
+  $("#rappel-adulte").textContent = fcfa(A.adulte);
+  $("#rappel-enfant").textContent = fcfa(A.enfant);
+  $$("[data-duree]").forEach(function (el) { el.textContent = A.duree; });
+
+  $("#deroule").innerHTML = C.deroule.map(function (e, i) {
+    return '<li><span class="deroule__num">' + (i + 1) + "</span>" +
+      '<figure><img src="' + echapper(e.image) + '" alt="" loading="lazy" decoding="async"></figure>' +
+      '<div class="deroule__texte"><strong>' + echapper(e.titre) + "</strong><p>" + echapper(e.texte) + "</p></div></li>";
+  }).join("");
+
+  $("#mosaique").innerHTML = C.mosaique.map(function (m) {
+    return '<li><img src="' + echapper(m.image) + '" alt="' + echapper(m.texte) + '" loading="lazy" decoding="async"><span>' + echapper(m.texte) + "</span></li>";
+  }).join("");
+
+  var choix = $("#choix-technique");
+  $("#techniques").innerHTML = C.techniques.map(function (f) {
     return '<article class="formule">' +
-      '<img src="' + echapper(f.image) + '" alt="" loading="lazy">' +
+      '<figure class="formule__media"><img src="' + echapper(f.image) + '" alt="" loading="lazy" decoding="async">' +
+      '<span class="formule__chip">' + echapper(nombre(A.adulte)) + "\u00a0FCFA · " + echapper(A.duree) + "</span></figure>" +
       '<div class="formule__corps"><h3>' + echapper(f.nom) + "</h3><p>" + echapper(f.description) + "</p>" +
-      '<div class="formule__infos"><span class="formule__prix">' + fcfa(f.prix) + " <small>/ personne</small></span>" +
-      '<span class="formule__duree">' + echapper(f.duree) + "</span></div>" +
-      '<button class="bouton bouton--petit" type="button" data-choisir="' + echapper(f.id) + '">Choisir cette formule</button>' +
+      '<button class="bouton bouton--ghost bouton--petit" type="button" data-choisir="' + echapper(f.id) + '">Choisir cette technique</button>' +
       "</div></article>";
   }).join("");
-  choix.innerHTML = C.formules.map(function (f) {
-    return '<option value="' + echapper(f.id) + '">' + echapper(f.nom) + " — " + fcfa(f.prix) + "</option>";
+  choix.innerHTML = C.techniques.map(function (f) {
+    return '<option value="' + echapper(f.id) + '">' + echapper(f.nom) + "</option>";
   }).join("");
 
   var form = $("#form-atelier");
   $$("[data-choisir]").forEach(function (b) {
     b.addEventListener("click", function () {
       choix.value = b.getAttribute("data-choisir");
-      majTotal();
       form.scrollIntoView({ behavior: "smooth", block: "start" });
       setTimeout(function () { form.nom.focus({ preventScroll: true }); }, 450);
     });
   });
 
-  var demain = new Date(Date.now() + 864e5);
-  form.date.min = demain.toISOString().slice(0, 10);
+  // La visite peut être réservée pour le jour même : on propose aujourd'hui comme première date.
+  var maintenant = new Date();
+  var aujourdhui = maintenant.getFullYear() + "-" + String(maintenant.getMonth() + 1).padStart(2, "0") + "-" + String(maintenant.getDate()).padStart(2, "0");
+  form.date.min = aujourdhui;
 
-  function formuleChoisie() {
-    return C.formules.filter(function (f) { return f.id === choix.value; })[0];
+  function techniqueChoisie() {
+    return C.techniques.filter(function (f) { return f.id === choix.value; })[0];
+  }
+  function compte(champ) {
+    var el = form.elements[champ];
+    // On ramène la valeur saisie dans les bornes du champ (0 à 40) avant le calcul.
+    var n = parseInt(el.value, 10);
+    if (isNaN(n)) n = 0;
+    var max = parseInt(el.max, 10);
+    if (!isNaN(max) && n > max) n = max;
+    return n > 0 ? n : 0;
+  }
+  function pluriel(n, mot) { return n + " " + mot + (n > 1 ? "s" : ""); }
+  function participants() {
+    var a = compte("adultes"), e = compte("enfants"), morceaux = [];
+    if (a) morceaux.push(pluriel(a, "adulte"));
+    if (e) morceaux.push(pluriel(e, "enfant"));
+    return { adultes: a, enfants: e, total: a * A.adulte + e * A.enfant, texte: morceaux.join(" et ") };
   }
   function majTotal() {
-    var f = formuleChoisie(), n = parseInt(form.participants.value, 10);
-    var t = $("#total-atelier");
+    // Si le nombre saisi dépasse le maximum du champ, on corrige ce qui est affiché.
+    ["adultes", "enfants"].forEach(function (c) {
+      var el = form.elements[c], max = parseInt(el.max, 10);
+      if (!isNaN(max) && parseInt(el.value, 10) > max) el.value = max;
+    });
+    var p = participants(), t = $("#total-atelier");
     t.classList.remove("pulse");
     void t.offsetWidth;
     t.classList.add("pulse");
-    t.textContent = f && n > 0 ? "Estimation : " + fcfa(f.prix * n) + " pour " + n + " personne" + (n > 1 ? "s" : "") : "";
+    t.textContent = p.total ? "Total : " + fcfa(p.total) + " pour " + p.texte : "Indiquez le nombre d’adultes et d’enfants.";
   }
   form.addEventListener("input", majTotal);
   majTotal();
@@ -242,37 +219,69 @@
     if (manquant) manquant.focus();
     return !manquant;
   }
+  function confirmer(id, texte) {
+    var el = $(id);
+    el.textContent = texte;
+    el.classList.add("visible");
+  }
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    if (!verifier(form, ["nom", "formule", "date", "participants"], $("#erreur-atelier"))) return;
-    var f = formuleChoisie(), n = parseInt(form.participants.value, 10);
+    if (!verifier(form, ["nom", "technique", "date"], $("#erreur-atelier"))) return;
+    var p = participants();
+    ["adultes", "enfants"].forEach(function (c) { form.elements[c].setAttribute("aria-invalid", String(!p.total)); });
+    if (!p.total) {
+      $("#erreur-atelier").textContent = "Indiquez au moins un adulte ou un enfant.";
+      form.adultes.focus();
+      return;
+    }
     var date = new Date(form.date.value + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     var lignes = [
-      "Bonjour J.COCO, je souhaite réserver un atelier découverte.",
+      "Bonjour J.COCO, je souhaite réserver un atelier batik (" + A.duree + ").",
       "",
       "• Nom : " + form.nom.value.trim(),
-      "• Formule : " + f.nom,
+      "• Technique : " + techniqueChoisie().nom,
       "• Date souhaitée : " + date,
-      "• Participants : " + n,
-      "• Estimation : " + fcfa(f.prix * n),
+      "• Participants : " + p.texte,
+      "• Total : " + fcfa(p.total),
     ];
     if (form.message.value.trim()) lignes.push("• Message : " + form.message.value.trim());
     ouvrirWhatsApp(lignes.join("\n"));
+    $("#erreur-atelier").textContent = "";
+    confirmer("#ok-atelier", "✓ WhatsApp s’est ouvert avec votre demande : appuyez sur « Envoyer » pour la transmettre. Nous répondons rapidement.");
   });
 
   var formPro = $("#form-pro");
+  function demandePro() {
+    if (!verifier(formPro, ["nom", "type", "message"], $("#erreur-pro"))) return null;
+    return {
+      sujet: "Demande pro : " + formPro.type.value + " (" + formPro.nom.value.trim() + ")",
+      lignes: [
+        "Bonjour J.COCO, je vous contacte depuis votre site (espace pros).",
+        "",
+        "• De la part de : " + formPro.nom.value.trim(),
+        "• Demande : " + formPro.type.value,
+        "• Détails : " + formPro.message.value.trim(),
+      ],
+    };
+  }
   formPro.addEventListener("submit", function (e) {
     e.preventDefault();
-    if (!verifier(formPro, ["nom", "type", "message"], $("#erreur-pro"))) return;
-    ouvrirWhatsApp([
-      "Bonjour J.COCO, je vous contacte depuis votre site (espace pros).",
-      "",
-      "• De la part de : " + formPro.nom.value.trim(),
-      "• Demande : " + formPro.type.value,
-      "• Détails : " + formPro.message.value.trim(),
-    ].join("\n"));
+    var d = demandePro();
+    if (d) {
+      ouvrirWhatsApp(d.lignes.join("\n"));
+      $("#erreur-pro").textContent = "";
+      confirmer("#ok-pro", "✓ WhatsApp s’est ouvert avec votre demande : appuyez sur « Envoyer » pour la transmettre.");
+    }
   });
+  $("#pro-email").addEventListener("click", function () {
+    var d = demandePro();
+    if (!d) return;
+    window.location.href = "mailto:" + C.email + "?subject=" + encodeURIComponent(d.sujet) + "&body=" + encodeURIComponent(d.lignes.join("\r\n"));
+  });
+  var adressePro = $("#pro-email-adresse");
+  adressePro.href = "mailto:" + C.email;
+  adressePro.textContent = C.email;
 
   // ------------------------------------------------ carte (chargée à la demande, plus léger)
   $("#charger-carte").addEventListener("click", function () {
@@ -284,41 +293,26 @@
     this.replaceWith(ifr);
   });
 
-  // ------------------------------------------------ filtres de la galerie (sortie puis entrée)
-  function filtrer(f) {
-    var items = $$("li", liste);
-    var garder = function (li) { return f === "tout" || li.getAttribute("data-categorie") === f; };
-    items.forEach(function (li) { if (!li.hidden && !garder(li)) li.classList.add("sort"); });
-    setTimeout(function () {
-      var n = 0;
-      items.forEach(function (li) {
-        li.classList.remove("sort", "entre", "apparait");
-        li.hidden = !garder(li);
-        if (!li.hidden) {
-          li.style.setProperty("--i", n++);
-          void li.offsetWidth;
-          li.classList.add("entre");
-        }
-      });
-    }, moinsDAnimations ? 0 : 260);
-  }
-
   // ------------------------------------------------ animations
   var moinsDAnimations = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Apparitions au défilement : [sélecteur, variante, décalage en cascade]
   var regles = [
-    [".section .surtitre, .section h2, .section .intro, .etapes__titre, .filtres", "", false],
-    [".atelier__texte", "gauche", false],
-    [".pastille-carte", "", true],
-    [".galerie li", "", true],
+    [".section__tete > div", "gauche", false],
+    [".tarif", "zoom", true],
+    [".soustitre", "", false],
+    [".deroule li", "", true],
     [".formule", "zoom", true],
-    [".video", "droite", true],
-    [".videos__suivre", "", false],
+    [".mosaique li", "zoom", true],
     [".reservation__texte", "gauche", false],
     ["#form-atelier", "droite", false],
+    [".puce", "", true],
+    [".videos__entete > div", "", false],
+    [".video", "droite", true],
+    [".videos__suivre", "", false],
     [".offre", "gauche", true],
     ["#form-pro", "droite", false],
+    [".faq details", "", true],
     [".venir > div:first-child", "gauche", false],
     [".carte", "zoom", false],
   ];
@@ -363,14 +357,11 @@
     aObserver.forEach(function (el) { el.classList.add("visible"); });
   }
 
-  // Défilement : barre de progression, en-tête compact, profondeur de la photo d'accueil.
-  var racine = document.documentElement, entete = $(".entete"), fond = $(".accueil__fond"), demande = false;
+  // Défilement : en-tête compact.
+  var entete = $(".entete"), demande = false;
   function auDefilement() {
     demande = false;
-    var y = window.scrollY, max = racine.scrollHeight - window.innerHeight;
-    racine.style.setProperty("--p", max > 0 ? (y / max).toFixed(4) : 0);
-    entete.classList.toggle("compact", y > 40);
-    if (!moinsDAnimations && y < window.innerHeight * 1.2) fond.style.setProperty("--parallaxe", (y * 0.35).toFixed(1) + "px");
+    entete.classList.toggle("compact", window.scrollY > 40);
   }
   window.addEventListener("scroll", function () {
     if (!demande) { demande = true; requestAnimationFrame(auDefilement); }
@@ -378,21 +369,5 @@
   auDefilement();
 
   // Bouton WhatsApp flottant : apparaît après l'animation d'accueil.
-  setTimeout(function () { $(".wa-flottant").classList.add("visible"); }, moinsDAnimations ? 0 : 1400);
-
-  // Inclinaison 3D des créations sous la souris (ordinateur seulement).
-  if (!moinsDAnimations && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-    liste.addEventListener("pointermove", function (e) {
-      var b = e.target.closest(".piece");
-      if (!b) return;
-      var r = b.getBoundingClientRect();
-      var x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      b.style.setProperty("--ry", (x * 10).toFixed(2) + "deg");
-      b.style.setProperty("--rx", (-y * 10).toFixed(2) + "deg");
-    });
-    liste.addEventListener("pointerout", function (e) {
-      var b = e.target.closest(".piece");
-      if (b && !b.contains(e.relatedTarget)) { b.style.removeProperty("--rx"); b.style.removeProperty("--ry"); }
-    });
-  }
+  setTimeout(function () { $(".wa-flottant").classList.add("visible"); }, moinsDAnimations ? 0 : 1200);
 })();
