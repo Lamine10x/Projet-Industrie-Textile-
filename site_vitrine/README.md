@@ -1,13 +1,37 @@
-# Site vitrine J.COCO Atelier Batik
+# Site vitrine J.COCO Atelier Batik — version ZCode
 
-Site statique (HTML, CSS, JavaScript), sans serveur ni base de données, hébergé gratuitement sur GitHub Pages.
+Refonte du site vitrine : même contenu, mêmes photos, mêmes couleurs (terre, indigo, ocre,
+sable) et même esprit batik, avec une nouvelle mise en page. Site statique (HTML, CSS,
+JavaScript), sans serveur ni base de données, prêt pour Netlify.
+
+## Ce qui change par rapport à la première version
+
+- **Accueil éditorial** : titre plein cadre à gauche, composition photo à droite
+  (photo en arche, polaroid incliné, ticket-tarifs façon coupon) au lieu d'une photo
+  plein écran avec voile sombre.
+- **Typographie** : Fraunces (titres expressifs, italiques ocre) + Instrument Sans (corps).
+- **Numéros de section géants** (01 à 06) en contour, façon éditorial.
+- **Déroulé de l'atelier** en frise verticale numérotée (photos alternées gauche/droite)
+  au lieu de 5 colonnes horizontales.
+- **Mosaïque de visiteurs** en mur de polaroids inclinés avec légende sous la photo.
+- **Savoir-faire** sur fond indigo dégradé, étapes reliées par une ligne pointillée.
+- **Écran de chargement « la cire révèle le motif »** (~1,9 s) : la fleur J.COCO se trace
+  à l'ocre entourée de gouttes de cire, dans un cercle cousu qui tourne ; les lettres du
+  nom se teintent comme dans le bain de couleur ; une ligne de couture indique la
+  progression ; puis sortie en double rideau (vague indigo, frange terre). Un clic
+  (« Touchez pour entrer ») le ferme immédiatement.
+- Le formulaire de réservation, l'espace pros, les vidéos Instagram, la carte et toute
+  la configuration fonctionnent à l'identique.
 
 ## Sections
 
-1. **Accueil et l'atelier** : l'atelier producteur et vendeur, les 5 étapes de fabrication.
-2. **Créations** : galerie filtrable (indigo, couleurs, atelier), photo agrandie, demande de la pièce sur WhatsApp.
-3. **Ateliers découverte** : les 3 formules et un formulaire de réservation qui ouvre WhatsApp avec le message déjà rédigé.
-4. **Pros et collaborations** : commandes en gros, collaborations mode, hôtels ; Instagram, itinéraire et carte.
+1. **Accueil** : pitch, tarifs en ticket, composition photo.
+2. **01 · Ateliers découverte** : tarifs, déroulé, 3 techniques, polaroids, réservation WhatsApp.
+3. **02 · Savoir-faire** : producteur/vendeur, les 5 étapes de fabrication.
+4. **03 · Vidéos Instagram** (chargement à l'approche de la section).
+5. **04 · Pros & collaborations** : gros, mode, hôtels + formulaire WhatsApp ou e-mail.
+6. **05 · Questions fréquentes** (accordéons, repris dans le balisage FAQPage).
+7. **06 · Nous trouver** : contacts, itinéraire, carte Google Maps à la demande.
 
 ## Modifier le contenu
 
@@ -17,18 +41,22 @@ Tout le contenu qui change se trouve dans [`js/config.js`](js/config.js) :
 | :--- | :--- |
 | le numéro WhatsApp | `whatsapp` (chiffres seuls, avec 225) et `whatsappAffiche` |
 | le compte Instagram | `instagram` |
-| la position de l'atelier | `gps` (latitude,longitude), `plusCode` et `ficheGoogle` (nom de la fiche Google Maps) |
-| une création de la galerie | la liste `creations` (titre, détail, photo, catégorie, étiquette) |
-| une formule d'atelier ou son prix | la liste `formules` |
+| l'adresse e-mail | `email` |
+| la position de l'atelier | `gps` (latitude,longitude), `plusCode` et `ficheGoogle` |
+| le prix ou la durée des ateliers | `ateliers` (`adulte`, `enfant`, `duree`) ; le titre « 2 h 30 » de l'accueil est écrit dans `index.html` |
+| les photos de la composition d'accueil | `hero` (`principale`, `polaroid`) |
+| une technique d'atelier | la liste `techniques` |
+| les photos du déroulé ou des polaroids | les listes `deroule` et `mosaique` |
 
-Après une modification de `config.js`, `main.js` ou `style.css`, augmenter le numéro `?v=` correspondant dans `index.html` : les navigateurs des visiteurs prendront ainsi la nouvelle version au lieu de leur copie en cache.
+Après une modification de `config.js`, `main.js` ou `style.css`, augmenter le numéro `?v=`
+correspondant dans `index.html` (cache des navigateurs).
 
-Les photos vont dans le dossier `img/` (format JPG, 1 200 px de large au maximum pour un chargement rapide sur téléphone).
+Les photos vont dans le dossier `img/` (format JPG, 1 400 px au maximum, sans données GPS).
 
 ## Voir le site sur l'ordinateur
 
 ```bash
-cd site_vitrine
+cd "Site vitrine J.COCO"
 python -m http.server 5600
 ```
 
@@ -36,6 +64,7 @@ Puis ouvrir <http://127.0.0.1:5600>.
 
 ## Mise en ligne
 
-Le workflow [`.github/workflows/site-vitrine.yml`](../.github/workflows/site-vitrine.yml) publie le dossier à chaque modification poussée sur `main`.
-
-À faire une seule fois sur GitHub : **Settings › Pages › Source : GitHub Actions**. Le site sera alors disponible à l'adresse `https://lamine10x.github.io/Projet-Industrie-Textile-/`, puis sur le nom de domaine choisi (par exemple `www.jcoco-batik.ci`) une fois celui-ci acheté et branché dans **Settings › Pages › Custom domain**.
+Hébergement prévu sur Netlify avec un nom de domaine (le site n'est pas publié sur
+GitHub Pages). Une fois le domaine actif, ajouter dans `index.html` les balises
+`<link rel="canonical">` et `og:url` avec l'adresse du site, et mettre l'adresse
+complète de l'image dans `og:image` (par exemple `https://www.jcoco-batik.ci/img/accueil_atelier.jpg`).
