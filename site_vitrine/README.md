@@ -28,7 +28,7 @@ JavaScript), sans serveur ni base de données, prêt pour Netlify.
 1. **Accueil** : pitch, tarifs en ticket, composition photo.
 2. **01 · Ateliers découverte** : tarifs, déroulé, 3 techniques, polaroids, réservation WhatsApp.
 3. **02 · Savoir-faire** : producteur/vendeur, les 5 étapes de fabrication.
-4. **03 · Vidéos Instagram** (chargement à l'approche de la section).
+4. **03 · Vidéos Instagram** (photo de couverture, vidéo chargée au clic).
 5. **04 · Pros & collaborations** : gros, mode, hôtels + formulaire WhatsApp ou e-mail.
 6. **05 · Questions fréquentes** (accordéons, repris dans le balisage FAQPage).
 7. **06 · Nous trouver** : contacts, itinéraire, carte Google Maps à la demande.
@@ -46,12 +46,16 @@ Tout le contenu qui change se trouve dans [`js/config.js`](js/config.js) :
 | le prix ou la durée des ateliers | `ateliers` (`adulte`, `enfant`, `duree`) ; le titre « 2 h 30 » de l'accueil est écrit dans `index.html` |
 | les photos de la composition d'accueil | `hero` (`principale`, `polaroid`) |
 | une technique d'atelier | la liste `techniques` |
+| les vidéos et leur photo de couverture | la liste `videos` (`lien`, `photo`) |
 | les photos du déroulé ou des polaroids | les listes `deroule` et `mosaique` |
 
 Après une modification de `config.js`, `main.js` ou `style.css`, augmenter le numéro `?v=`
 correspondant dans `index.html` (cache des navigateurs).
 
 Les photos vont dans le dossier `img/` (format JPG, 1 400 px au maximum, sans données GPS).
+
+Les polices Fraunces et Instrument Sans (licence libre SIL OFL) sont dans `fonts/` : le site
+ne dépend pas de Google Fonts.
 
 ## Voir le site sur l'ordinateur
 

@@ -72,42 +72,43 @@
   $$("a", menu).forEach(function (a) { a.addEventListener("click", fermerMenu); });
 
   // ------------------------------------------------ vidéos Instagram
-  // Chaque reel est affiché dans un cadre Instagram direct, chargé seulement
-  // à l'approche de la section (ouvert en un clic si le navigateur le bloque).
+  // Une photo de l'atelier sert de couverture ; le reel Instagram n'est chargé
+  // qu'au clic, pour économiser les données mobiles des visiteurs.
   var listeVideos = $("#videos-liste");
   var fleurAttente = '<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6"><ellipse cx="50" cy="27" rx="13" ry="22"/><ellipse cx="50" cy="73" rx="13" ry="22"/><ellipse cx="27" cy="50" rx="22" ry="13"/><ellipse cx="73" cy="50" rx="22" ry="13"/></g></svg>';
-  listeVideos.innerHTML = (C.videos || []).map(function (url, i) {
-    var lien = url.split("?")[0].replace(/\/?$/, "/");
+  listeVideos.innerHTML = (C.videos || []).map(function (v, i) {
+    var lien = (v.lien || v).split("?")[0].replace(/\/?$/, "/");
+    var couverture = !v.photo ? "" :
+      '<button class="video__couverture" type="button" aria-label="Voir la vidéo ' + (i + 1) + '">' +
+      '<img src="' + echapper(v.photo) + '" alt="" loading="lazy">' +
+      '<span class="video__lecture" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg></span>' +
+      '<span class="video__texte" aria-hidden="true">Voir la vidéo</span></button>';
     return '<li class="video" data-embed="' + echapper(lien) + 'embed/">' +
-      '<div class="video__cadre"><div class="video__attente">' + fleurAttente + "<span>Chargement de la vidéo…</span></div></div>" +
+      '<div class="video__cadre"><div class="video__attente">' + fleurAttente + "<span>Chargement de la vidéo…</span></div>" + couverture + "</div>" +
       '<a class="video__lien" href="' + echapper(lien) + '" target="_blank" rel="noopener">▶ Ouvrir la vidéo ' + (i + 1) + " sur Instagram</a></li>";
   }).join("");
   $("#lien-insta-videos").href = "https://www.instagram.com/" + C.instagram + "/";
 
-  var videosChargees = false;
-  function chargerVideos() {
-    if (videosChargees) return;
-    videosChargees = true;
-    $$(".video", listeVideos).forEach(function (li, i) {
-      var ifr = document.createElement("iframe");
-      ifr.src = li.getAttribute("data-embed");
-      ifr.title = "Vidéo Instagram " + (i + 1) + " de l’atelier J.COCO";
-      ifr.setAttribute("scrolling", "no");
-      ifr.setAttribute("allowtransparency", "true");
-      ifr.allow = "autoplay; encrypted-media; picture-in-picture; clipboard-write";
-      ifr.addEventListener("load", function () { li.classList.add("charge"); });
-      li.querySelector(".video__cadre").appendChild(ifr);
-      setTimeout(function () { if (!li.classList.contains("charge")) li.classList.add("bloque"); }, 9000);
+  function chargerVideo(li, i) {
+    var ifr = document.createElement("iframe");
+    ifr.src = li.getAttribute("data-embed");
+    ifr.title = "Vidéo Instagram " + (i + 1) + " de l’atelier J.COCO";
+    ifr.setAttribute("scrolling", "no");
+    ifr.setAttribute("allowtransparency", "true");
+    ifr.allow = "autoplay; encrypted-media; picture-in-picture; clipboard-write";
+    ifr.addEventListener("load", function () { li.classList.add("charge"); });
+    li.querySelector(".video__cadre").appendChild(ifr);
+    setTimeout(function () { if (!li.classList.contains("charge")) li.classList.add("bloque"); }, 9000);
+  }
+  $$(".video", listeVideos).forEach(function (li, i) {
+    var bouton = li.querySelector(".video__couverture");
+    if (!bouton) { chargerVideo(li, i); return; }
+    bouton.addEventListener("click", function () {
+      chargerVideo(li, i);
+      bouton.hidden = true;
+      li.querySelector(".video__lien").focus({ preventScroll: true });
     });
-  }
-  if ("IntersectionObserver" in window) {
-    var obsVideos = new IntersectionObserver(function (e) {
-      if (e[0].isIntersecting) { chargerVideos(); obsVideos.disconnect(); }
-    }, { rootMargin: "800px 0px" });
-    obsVideos.observe(listeVideos);
-  } else {
-    chargerVideos();
-  }
+  });
 
   // Flèches du carrousel
   function majFleches() {
