@@ -10,8 +10,11 @@
   }
   function ouvrirWhatsApp(message) {
     var url = lienWhatsApp(message);
-    var w = window.open(url, "_blank", "noopener");
-    if (!w) window.location.href = url;
+    // Sans l'option "noopener" : avec elle, window.open renvoie toujours null et
+    // le site serait remplacé par WhatsApp en plus du nouvel onglet.
+    var w = window.open(url, "_blank");
+    if (w) w.opener = null;
+    else window.location.href = url;
   }
   function fcfa(n) {
     return n.toLocaleString("fr-FR").replace(/\u202f| /g, "\u00a0") + "\u00a0FCFA";
@@ -279,6 +282,7 @@
     var d = demandePro();
     if (!d) return;
     window.location.href = "mailto:" + C.email + "?subject=" + encodeURIComponent(d.sujet) + "&body=" + encodeURIComponent(d.lignes.join("\r\n"));
+    confirmer("#ok-pro", "✓ Votre messagerie s’ouvre avec votre demande : appuyez sur « Envoyer ». Si rien ne s’ouvre, écrivez-nous à " + C.email + " ou utilisez WhatsApp.");
   });
   var adressePro = $("#pro-email-adresse");
   adressePro.href = "mailto:" + C.email;
