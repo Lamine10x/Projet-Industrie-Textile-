@@ -29,7 +29,7 @@ window.JCOCO = {
 
   // Ateliers découverte : un seul tarif, quelle que soit la technique choisie.
   ateliers: {
-    duree: "2 h 30",
+    duree: "2\u00a0h\u00a030",
     adulte: 10000,
     enfant: 5000,
   },
@@ -76,10 +76,11 @@ window.JCOCO = {
   ],
 
   // Vidéos Instagram de l'atelier (coller le lien « Copier le lien » d'un reel).
+  // `photo` est l'image de couverture affichée avant le clic.
   videos: [
-    "https://www.instagram.com/reel/DKVoka7oRsm/",
-    "https://www.instagram.com/reel/DcSci5-oKMr/",
-    "https://www.instagram.com/reel/DbN0VeWtv0D/",
-    "https://www.instagram.com/reel/DOcaOS_CNFB/",
+    { lien: "https://www.instagram.com/reel/DKVoka7oRsm/", photo: "img/atelier_tas_tampons.jpg" },
+    { lien: "https://www.instagram.com/reel/DcSci5-oKMr/", photo: "img/sechage_carres.jpg" },
+    { lien: "https://www.instagram.com/reel/DbN0VeWtv0D/", photo: "img/pagne_adinkra_cauris.jpg" },
+    { lien: "https://www.instagram.com/reel/DOcaOS_CNFB/", photo: "img/equipe_pagnes.jpg" },
   ],
 };

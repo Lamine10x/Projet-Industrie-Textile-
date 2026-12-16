@@ -17,10 +17,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" as="image" href="img/accueil_atelier.jpg" fetchpriority="high">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=21">
+  <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css?v=23">
   <script>
     // Écran de chargement : la fleur se trace à l'ocre, les lettres se teinturent,
     // la ligne de couture se remplit, puis double rideau indigo/terre. ~1,9 s,
@@ -136,7 +135,7 @@
       <span class="accueil__filigrane" aria-hidden="true"><svg viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="2.5"><ellipse cx="50" cy="27" rx="13" ry="22"/><ellipse cx="50" cy="73" rx="13" ry="22"/><ellipse cx="27" cy="50" rx="22" ry="13"/><ellipse cx="73" cy="50" rx="22" ry="13"/><circle cx="50" cy="50" r="6"/></g></svg></span>
       <div class="conteneur accueil__grille">
         <div class="accueil__texte">
-          <p class="surtitre">Atelier de batik · Grand-Bassam, Côte d’Ivoire</p>
+          <p class="surtitre surtitre--sombre">Atelier de batik · Grand-Bassam, Côte d’Ivoire</p>
           <h1 id="titre-accueil">Créez votre propre <em>batik</em>, en <span class="insécable">2&nbsp;h&nbsp;30</span></h1>
           <p class="accueil__chip">Tampons Adinkra · cire chaude · indigo · tie-dye</p>
           <p class="accueil__pitch">Venez créer votre propre batik avec nos artisans : symboles Adinkra, tampons en bois, cire chaude et teinture. Vous repartez avec votre création.</p>
@@ -172,7 +171,7 @@
           <span class="numero" aria-hidden="true">01</span>
           <div>
             <p class="surtitre surtitre--sombre">Ateliers découverte</p>
-            <h2 id="titre-ateliers">Créez votre batik en 2 h 30</h2>
+            <h2 id="titre-ateliers">Créez votre batik en 2&nbsp;h&nbsp;30</h2>
             <p class="intro">Pour les touristes, les familles, les écoles et les groupes. Nos artisans vous accompagnent du choix des symboles jusqu’à la teinture, et vous repartez avec votre création. Pour aller plus loin, l’atelier propose aussi des <strong>formations en art textile</strong> : parlons-en sur WhatsApp.</p>
           </div>
         </div>
@@ -400,7 +399,7 @@
           </details>
           <details>
             <summary><small>Q5</small> Comment réserver, et jusqu’à quelle heure êtes-vous ouverts ?</summary>
-            <p>Le plus simple est le <a href="#reserver">formulaire de réservation</a> ou un message <a data-wa="Bonjour J.COCO, je souhaite réserver un atelier batik." href="#">WhatsApp</a> : il s’ouvre avec votre demande déjà écrite. L’atelier est ouvert jusqu’à 17 h ; envoyez un petit message avant de venir, et nous vous attendons.</p>
+            <p>Le plus simple est le <a href="#reserver">formulaire de réservation</a> ou un message <a data-wa="Bonjour J.COCO, je souhaite réserver un atelier batik." href="#">WhatsApp</a> : il s’ouvre avec votre demande déjà écrite. L’atelier est ouvert jusqu’à 17&nbsp;h ; envoyez un petit message avant de venir, et nous vous attendons.</p>
           </details>
         </div>
       </div>
@@ -418,7 +417,7 @@
         </div>
         <div class="venir">
           <div>
-            <p class="intro">À Grand-Bassam, à environ 40 km d’Abidjan. Le bouton « Itinéraire » vous guide jusqu’à la porte de l’atelier. Ouvert jusqu’à 17 h : un petit message WhatsApp avant de venir, et nous vous attendons.</p>
+            <p class="intro">À Grand-Bassam, à environ 40 km d’Abidjan. Le bouton «&nbsp;Itinéraire&nbsp;» vous guide jusqu’à la porte de l’atelier. Ouvert jusqu’à 17&nbsp;h : un petit message WhatsApp avant de venir, et nous vous attendons.</p>
             <ul class="contacts">
               <li><span class="contacts__etiquette">WhatsApp</span><a data-wa="Bonjour J.COCO, je souhaite venir à l’atelier. Êtes-vous ouverts aujourd’hui ?" href="#" id="lien-tel"></a></li>
               <li><span class="contacts__etiquette">Instagram</span><a id="lien-insta" href="#" target="_blank" rel="noopener"></a></li>
@@ -477,7 +476,7 @@
     <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.8c-.3-.5.3-.5.9-1.6.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.5 5.5 4.9 2 .9 2.9 1 3.9.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.2-.6-.4z"/></svg>
   </a>
 
-  <script src="js/config.js?v=21"></script>
-  <script src="js/main.js?v=21"></script>
+  <script src="js/config.js?v=23"></script>
+  <script src="js/main.js?v=23"></script>
 </body>
 </html>
