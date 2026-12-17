@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../data/base_locale.dart';
+import 'agenda_service.dart';
 import 'app_state.dart';
 import 'photos_service.dart';
 import '../widgets/jcoco_visuels.dart' show AppImages;
@@ -93,6 +94,7 @@ class SauvegardeService {
           await txn.insert(nom, ligne, conflictAlgorithm: ConflictAlgorithm.replace);
         }
       }
+      if ((j['schema'] as int? ?? 0) < 3) await BaseLocale.conserverAnciensPrix(txn);
       await txn.insert('meta', {'cle': 'initialise', 'valeur': '1'}, conflictAlgorithm: ConflictAlgorithm.replace);
     });
   }
@@ -153,6 +155,7 @@ class SauvegardeService {
     await restaurerJson(depot.db, contenu, dossierPhotos: await PhotosService.dossierPhotos());
     AppState.instance.panier.clear();
     await AppState.instance.brancherDepot(depot);
+    await AgendaService.instance.toutSynchroniser();
   }
 }
 

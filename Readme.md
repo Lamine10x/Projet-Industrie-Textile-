@@ -136,10 +136,10 @@ Le projet comprend deux parties distinctes, étroitement liées :
 
 ### Tableau de bord
 - Alertes anti-rupture, lots en cours, pièces prêtes, commandes et partenaires, atelier découverte à venir.
-- Actions rapides : nouveau lot, vente rapide, accès à la vitrine.
+- Actions rapides : nouveau lot, vente rapide.
 
-### Onglet Vitrine
-- Lien du site web, bouton pour le visiter et pour le partager.
+### Lien vers le site web
+- Menu profil : « Site de l'atelier » ouvre le site vitrine dans le navigateur.
 
 ## 2.5 Site web vitrine
 
@@ -361,7 +361,9 @@ classDiagram
         +String client
         +String telephone
         +DateTime debut
-        +int participants
+        +int adultes
+        +int enfants
+        +participants() int
         +StatutReservation statut
         +Set~Rappel~ rappels
         +int acompte
@@ -373,7 +375,14 @@ classDiagram
     class FormuleAtelier {
         +String id
         +String nom
-        +int prixParPersonne
+        +String description
+    }
+
+    class TarifAtelier {
+        +int adulte = 10000
+        +int enfant = 5000
+        +Duration duree
+        +total(adultes, enfants) int
     }
 
     class LigneFacture {
@@ -430,6 +439,7 @@ classDiagram
     Vente "1" *-- "1..*" LigneVente : contient
     LigneVente "*" ..> "1" PieceBatik : pieceId
     ReservationAtelier "*" --> "1" FormuleAtelier
+    ReservationAtelier ..> TarifAtelier : calcule le prix
     ReservationAtelier "1" *-- "*" LigneFacture : suppléments
     ReservationAtelier ..> StatutReservation
     ReservationAtelier ..> Rappel
@@ -476,7 +486,7 @@ flowchart TD
     end
 
     subgraph Clients["Ateliers clients"]
-        F -- Ateliers clients --> C1["Planifier la réservation (date, personnes, formule)"]
+        F -- Ateliers clients --> C1["Planifier la réservation (date, adultes, enfants, formule)"]
         C1 --> C2["Programmer les rappels, préparer le matériel"]
         C2 --> C3["Établir la facture, encaisser l'acompte"]
     end
@@ -631,7 +641,7 @@ sequenceDiagram
     participant W as WhatsApp
     actor C as Client
 
-    G->>AC: « Nouvel atelier » : client, date, personnes, formule
+    G->>AC: « Nouvel atelier » : client, date, adultes, enfants, formule
     AC->>E: enregistrerReservation(r)
     E->>R: programmer(r)
     R->>N: Planifie les rappels (veille, matin, 2 h avant)

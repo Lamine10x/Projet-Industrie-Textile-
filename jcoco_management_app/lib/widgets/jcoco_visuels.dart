@@ -20,7 +20,7 @@ class AppImages {
   /// Images défilant sur la bannière du tableau de bord.
   static const List<String> banniere = [sechageCarres, pontonIndigoOcre, turquoiseMotifs, tamponsAdinkra];
 
-  /// Galerie de la vitrine.
+  /// Photos proposées pour illustrer une pièce du catalogue.
   static const List<String> galerie = [
     pontonIndigoOcre,
     sechageCarres,

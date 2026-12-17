@@ -1,12 +1,24 @@
 import 'package:flutter/material.dart';
 
+/// Tarif unique des ateliers, le même pour toutes les formules (identique au site web).
+class TarifAtelier {
+  TarifAtelier._();
+
+  static const int adulte = 10000; // FCFA
+  static const int enfant = 5000; // FCFA
+  static const Duration duree = Duration(hours: 2, minutes: 30);
+
+  /// Durée lisible : « 2 h 30 ».
+  static String get dureeTexte => '${duree.inHours} h ${(duree.inMinutes % 60).toString().padLeft(2, '0')}';
+
+  static int total({required int adultes, required int enfants}) => adultes * adulte + enfants * enfant;
+}
+
 /// Formule d'atelier découverte proposée aux clients et touristes.
 class FormuleAtelier {
   final String id;
   final String nom;
   final String description;
-  final int prixParPersonne; // FCFA
-  final Duration duree;
   final Color couleur;
   final IconData icone;
 
@@ -20,8 +32,6 @@ class FormuleAtelier {
     required this.id,
     required this.nom,
     required this.description,
-    required this.prixParPersonne,
-    required this.duree,
     required this.couleur,
     required this.icone,
     required this.materiel,
@@ -36,7 +46,7 @@ class MaterielParPersonne {
   const MaterielParPersonne(this.nom, this.quantite, this.unite);
 }
 
-/// Catalogue des formules d'atelier (prix indicatifs, à ajuster avec le gérant).
+/// Catalogue des formules d'atelier (prix et durée : voir [TarifAtelier]).
 class CatalogueFormules {
   CatalogueFormules._();
 
@@ -44,8 +54,6 @@ class CatalogueFormules {
     id: 'tampons',
     nom: 'Initiation aux tampons Adinkra',
     description: 'Impression à la cire chaude avec les tampons en bois de l’atelier.',
-    prixParPersonne: 15000,
-    duree: Duration(hours: 2),
     couleur: Color(0xFFA23E18),
     icone: Icons.approval,
     materiel: [
@@ -60,8 +68,6 @@ class CatalogueFormules {
     id: 'peinture',
     nom: 'Peinture batik au pinceau',
     description: 'Dessin libre à la cire au pinceau puis teinture en cuve.',
-    prixParPersonne: 20000,
-    duree: Duration(hours: 3),
     couleur: Color(0xFF283593),
     icone: Icons.brush,
     materiel: [
@@ -77,8 +83,6 @@ class CatalogueFormules {
     id: 'tiedye',
     nom: 'Tie-dye & teinture végétale',
     description: 'Nouages et teinture en couleurs vives, idéal en famille.',
-    prixParPersonne: 12000,
-    duree: Duration(hours: 2),
     couleur: Color(0xFFE0A100),
     icone: Icons.water_drop,
     materiel: [
@@ -142,7 +146,8 @@ class ReservationAtelier {
   String client;
   String telephone;
   DateTime debut;
-  int participants;
+  int adultes;
+  int enfants;
   FormuleAtelier formule;
   String lieu;
   String notes;
@@ -154,6 +159,7 @@ class ReservationAtelier {
   final Set<String> materielPrepare;
 
   // Facture
+  /// Prix unique par personne, adulte ou enfant (ateliers facturés avant le tarif actuel).
   int? prixParPersonneNegocie;
   final List<LigneFacture> supplements;
   int remisePourcent;
@@ -166,7 +172,8 @@ class ReservationAtelier {
     required this.client,
     required this.telephone,
     required this.debut,
-    required this.participants,
+    required this.adultes,
+    this.enfants = 0,
     required this.formule,
     this.lieu = 'Atelier J.COCO · Grand-Bassam',
     this.notes = '',
@@ -184,7 +191,16 @@ class ReservationAtelier {
         materielPrepare = materielPrepare ?? {},
         supplements = supplements ?? [];
 
-  DateTime get fin => debut.add(formule.duree);
+  DateTime get fin => debut.add(TarifAtelier.duree);
+
+  int get participants => adultes + enfants;
+  String get participantsTexte => decrireParticipants(adultes, enfants);
+
+  /// « 2 adultes et 1 enfant », « 3 enfants »…
+  static String decrireParticipants(int adultes, int enfants) => [
+        if (adultes > 0 || enfants == 0) '$adultes adulte${adultes > 1 ? 's' : ''}',
+        if (enfants > 0) '$enfants enfant${enfants > 1 ? 's' : ''}',
+      ].join(' et ');
 
   /// Matériel à préparer, calculé selon la formule et le nombre de participants.
   List<String> get listeMateriel => [
@@ -207,8 +223,17 @@ class ReservationAtelier {
   double get avancementPreparation => listeMateriel.isEmpty ? 1 : materielPrepare.where(listeMateriel.contains).length / listeMateriel.length;
 
   // ---- Facture
-  int get prixUnitaire => prixParPersonneNegocie ?? formule.prixParPersonne;
-  int get sousTotalAtelier => prixUnitaire * participants;
+  /// Détail de l'atelier sur la facture : une ligne par tarif.
+  List<({String libelle, int quantite, int prix})> get lignesAtelier {
+    final negocie = prixParPersonneNegocie;
+    if (negocie != null) return [(libelle: participants > 1 ? 'personnes' : 'personne', quantite: participants, prix: negocie)];
+    return [
+      if (adultes > 0) (libelle: adultes > 1 ? 'adultes' : 'adulte', quantite: adultes, prix: TarifAtelier.adulte),
+      if (enfants > 0) (libelle: enfants > 1 ? 'enfants' : 'enfant', quantite: enfants, prix: TarifAtelier.enfant),
+    ];
+  }
+
+  int get sousTotalAtelier => lignesAtelier.fold(0, (s, l) => s + l.quantite * l.prix);
   int get totalSupplements => supplements.fold(0, (s, l) => s + l.montant);
   int get montantRemise => ((sousTotalAtelier + totalSupplements) * remisePourcent / 100).round();
   int get total => sousTotalAtelier + totalSupplements - montantRemise;

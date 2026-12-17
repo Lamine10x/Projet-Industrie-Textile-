@@ -20,7 +20,8 @@ void main() {
       client: 'Famille Test',
       telephone: '07 00 00 00 00',
       debut: DateTime(2027, 3, 2, 9, 30),
-      participants: 5,
+      adultes: 2,
+      enfants: 3,
       formule: CatalogueFormules.peinture,
       statut: StatutReservation.confirmee,
       rappels: {Rappel.matinMeme},
@@ -36,6 +37,7 @@ void main() {
     expect(lu.client, 'Famille Test');
     expect(lu.debut, DateTime(2027, 3, 2, 9, 30));
     expect(lu.formule.id, 'peinture');
+    expect((lu.adultes, lu.enfants), (2, 3));
     expect(lu.statut, StatutReservation.confirmee);
     expect(lu.rappels, {Rappel.matinMeme});
     expect(lu.materielPrepare, {'Cuve indigo prête'});

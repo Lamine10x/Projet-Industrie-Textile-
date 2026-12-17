@@ -1,6 +1,8 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../widgets/jcoco_visuels.dart';
 import '../models/reservation_atelier.dart';
+import 'agenda_service.dart';
 import 'rappels_service.dart';
 import '../data/depot_atelier.dart';
 
@@ -353,7 +355,7 @@ class AppState extends ChangeNotifier {
   int get piecesGrosDuJour => ventesDuJour.where((v) => v.regime == 'gros').fold(0, (s, v) => s + v.nombrePieces);
   int get piecesDetailDuJour => ventesDuJour.where((v) => v.regime != 'gros').fold(0, (s, v) => s + v.nombrePieces);
 
-  // Navigation active : 0 = Dashboard, 1 = Stocks, 2 = Atelier, 3 = Ventes, 4 = Vitrine
+  // Navigation active : 0 = Dashboard, 1 = Stocks, 2 = Atelier, 3 = Ventes
   int activeTab = 0;
 
   void setActiveTab(int index) {
@@ -465,7 +467,8 @@ class AppState extends ChangeNotifier {
         client: 'Famille Martin (touristes)',
         telephone: '+33 6 12 34 56 78',
         debut: jour(1, 10),
-        participants: 4,
+        adultes: 2,
+        enfants: 2,
         formule: CatalogueFormules.tampons,
         source: 'Instagram',
         statut: StatutReservation.confirmee,
@@ -478,7 +481,8 @@ class AppState extends ChangeNotifier {
         client: 'Groupe Lycée Sainte-Marie',
         telephone: '07 08 09 10 11',
         debut: jour(4, 9, 30),
-        participants: 12,
+        adultes: 2,
+        enfants: 10,
         formule: CatalogueFormules.tieDye,
         lieu: 'Plage · Bamboo blanc',
         source: 'Site vitrine',
@@ -490,7 +494,7 @@ class AppState extends ChangeNotifier {
         client: 'Styliste Awa K.',
         telephone: '+225 07 00 00 00 01',
         debut: jour(8, 15),
-        participants: 2,
+        adultes: 2,
         formule: CatalogueFormules.peinture,
         source: 'WhatsApp',
         statut: StatutReservation.confirmee,
@@ -515,6 +519,18 @@ class AppState extends ChangeNotifier {
     return avenir.isEmpty ? null : avenir.first;
   }
 
+  /// Identifiant de cet atelier, pour reconnaître ses événements dans un calendrier
+  /// partagé. Il suit les sauvegardes ; null tant que la base n'est pas ouverte.
+  Future<String?> identiteAtelier() async {
+    final d = _depot;
+    if (d == null) return null;
+    final connue = await d.lireMeta('identite');
+    if (connue != null) return connue;
+    final nouvelle = List.generate(8, (_) => Random.secure().nextInt(16).toRadixString(16)).join();
+    await d.ecrireMeta('identite', nouvelle);
+    return nouvelle;
+  }
+
   int _compteurResa = 4;
   String nouvelIdReservation() {
     final id = 'RES-${(_compteurResa++).toString().padLeft(4, '0')}';
@@ -526,6 +542,7 @@ class AppState extends ChangeNotifier {
     if (!reservations.contains(r)) reservations.add(r);
     _persister((d) => d.sauverReservation(r));
     notifyListeners();
+    AgendaService.instance.synchroniser(r);
     return RappelsService.programmer(r);
   }
 
@@ -533,12 +550,16 @@ class AppState extends ChangeNotifier {
     reservations.remove(r);
     _persister((d) => d.supprimerReservation(r.id));
     notifyListeners();
+    AgendaService.instance.synchroniser(r);
     await RappelsService.annuler(r);
   }
 
   /// À appeler après toute modification d'une réservation (matériel, facture, statut…).
   void majReservation([ReservationAtelier? r]) {
-    if (r != null) _persister((d) => d.sauverReservation(r));
+    if (r != null) {
+      _persister((d) => d.sauverReservation(r));
+      AgendaService.instance.synchroniser(r);
+    }
     notifyListeners();
   }
 

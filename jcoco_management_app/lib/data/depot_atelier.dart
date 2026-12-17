@@ -141,6 +141,7 @@ class DepotAtelier {
         'telephone': r.telephone,
         'debut': r.debut.millisecondsSinceEpoch,
         'participants': r.participants,
+        'enfants': r.enfants,
         'formule': r.formule.id,
         'lieu': r.lieu,
         'notes': r.notes,
@@ -162,12 +163,14 @@ class DepotAtelier {
         .where((s) => s.isNotEmpty)
         .map((s) => Rappel.values.firstWhere((r) => r.name == s, orElse: () => Rappel.veilleAuSoir))
         .toSet();
+    final enfants = m['enfants'] as int? ?? 0;
     return ReservationAtelier(
       id: m['id'] as String,
       client: m['client'] as String,
       telephone: m['telephone'] as String,
       debut: DateTime.fromMillisecondsSinceEpoch(m['debut'] as int),
-      participants: m['participants'] as int,
+      adultes: (m['participants'] as int) - enfants,
+      enfants: enfants,
       formule: CatalogueFormules.parId(m['formule'] as String),
       lieu: m['lieu'] as String,
       notes: m['notes'] as String,
