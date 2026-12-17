@@ -22,7 +22,7 @@ class SauvegardeService {
   SauvegardeService._();
 
   static const format = 'jcoco-sauvegarde';
-  static const tables = ['meta', 'pieces', 'matieres', 'lots', 'reservations', 'ventes', 'lignes_vente'];
+  static const tables = ['meta', 'pieces', 'matieres', 'lots', 'cuves', 'mouvements', 'reservations', 'ventes', 'lignes_vente'];
   static const _cleDerniere = 'derniere_sauvegarde';
 
   // ------------------------------------------------------------------ cœur (testable)
@@ -80,6 +80,8 @@ class SauvegardeService {
 
     await db.transaction((txn) async {
       for (final nom in tables.reversed) {
+        // Fichier d'avant les cuves : on garde celles du téléphone.
+        if (nom == 'cuves' && t['cuves'] == null) continue;
         await txn.delete(nom);
       }
       for (final nom in tables) {

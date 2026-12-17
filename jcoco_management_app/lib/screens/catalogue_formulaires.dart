@@ -33,20 +33,22 @@ Future<bool> _confirmerSuppression(BuildContext context, String quoi) async {
 // PIÈCE FINIE
 // =============================================================================
 
-Future<void> ouvrirFormulairePiece(BuildContext context, AppState s, {PieceBatik? existante}) {
+/// [stockInitial] : 0 pour une pièce qui reste à fabriquer.
+Future<void> ouvrirFormulairePiece(BuildContext context, AppState s, {PieceBatik? existante, int stockInitial = 1}) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: const Color(0xFFF7F2ED),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-    builder: (ctx) => _FormulairePiece(s: s, existante: existante),
+    builder: (ctx) => _FormulairePiece(s: s, existante: existante, stockInitial: stockInitial),
   );
 }
 
 class _FormulairePiece extends StatefulWidget {
   final AppState s;
   final PieceBatik? existante;
-  const _FormulairePiece({required this.s, this.existante});
+  final int stockInitial;
+  const _FormulairePiece({required this.s, this.existante, required this.stockInitial});
 
   @override
   State<_FormulairePiece> createState() => _FormulairePieceState();
@@ -57,14 +59,14 @@ class _FormulairePieceState extends State<_FormulairePiece> {
   late final _nom = TextEditingController(text: widget.existante?.nom ?? '');
   late final _motif = TextEditingController(text: widget.existante?.motif ?? '');
   late final _prix = TextEditingController(text: widget.existante == null ? '' : '${widget.existante!.prixUnitaire}');
-  late final _stock = TextEditingController(text: '${widget.existante?.stock ?? 1}');
+  late final _stock = TextEditingController(text: '${widget.existante?.stock ?? widget.stockInitial}');
   late final _seuil = TextEditingController(text: '${widget.existante?.seuilAlerte ?? 5}');
   late String _longueur = widget.existante?.longueur ?? '4 yards';
   late String _etiquette = widget.existante?.etiquette ?? 'Artisanat';
   late String _image = widget.existante?.imageUri ?? AppImages.pontonIndigoOcre;
   late final String _id = widget.existante?.id ?? widget.s.nouvelId('BTK');
 
-  static const _longueurs = ['2 yards', '4 yards', '6 yards', 'Rouleau'];
+  static const _longueurs = ['2 yards', '4 yards', '6 yards', '8 yards', 'Rouleau'];
   static const _etiquettes = ['Bestseller', 'Artisanat', 'Édition', 'Prestige', 'Couture', 'Nouveauté'];
 
   @override
@@ -107,6 +109,7 @@ class _FormulairePieceState extends State<_FormulairePiece> {
   void _valider() {
     if (!_cle.currentState!.validate()) return;
     final ancienne = widget.existante?.imageUri;
+    final stockAvant = widget.existante?.stock ?? 0;
     final p = widget.existante ??
         PieceBatik(id: _id, nom: '', motif: '', longueur: _longueur, stock: 0, prixUnitaire: 0, imageUri: _image);
     p
@@ -118,7 +121,7 @@ class _FormulairePieceState extends State<_FormulairePiece> {
       ..seuilAlerte = int.parse(_seuil.text)
       ..etiquette = _etiquette
       ..imageUri = _image;
-    widget.s.enregistrerPiece(p);
+    widget.s.enregistrerPiece(p, stockAvant: stockAvant);
     if (ancienne != null && ancienne != _image) PhotosService.supprimer(ancienne);
     Navigator.pop(context);
     afficherNotification(context, widget.existante == null ? '« ${p.nom} » ajoutée au catalogue' : '« ${p.nom} » mise à jour');
@@ -353,6 +356,7 @@ class _FormulaireMatiereState extends State<_FormulaireMatiere> {
 
   void _valider() {
     if (!_cle.currentState!.validate()) return;
+    final quantiteAvant = widget.existante?.quantite ?? 0;
     final m = widget.existante ??
         MatierePremiere(id: widget.s.nouvelId('MAT'), nom: '', unite: '', seuil: 1, fournisseur: '', quantite: 0);
     m
@@ -362,7 +366,7 @@ class _FormulaireMatiereState extends State<_FormulaireMatiere> {
       ..seuil = _nombre(_seuil.text)!
       ..fournisseur = _fournisseur.text.trim()
       ..categorie = _categorie;
-    widget.s.enregistrerMatiere(m);
+    widget.s.enregistrerMatiere(m, quantiteAvant: quantiteAvant);
     Navigator.pop(context);
     afficherNotification(context, widget.existante == null ? '« ${m.nom} » ajoutée aux matières' : '« ${m.nom} » mise à jour');
   }

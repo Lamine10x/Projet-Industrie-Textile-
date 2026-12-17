@@ -77,7 +77,7 @@ void main() {
     avant.ajouterAuPanier(piece);
     avant.enregistrerVente(mode: 'especes');
     avant.enregistrerReception(avant.matieres.first, 10);
-    final lot = avant.lancerLot(motif: 'Motif test', artisan: 'Yao', metres: 4);
+    final lot = avant.lancerLot(piece: piece, artisan: 'Yao', pieces: 1);
     avant.reservations.first.materielPrepare.add('Tablier');
     avant.majReservation(avant.reservations.first);
     await Future<void>.delayed(const Duration(milliseconds: 200));

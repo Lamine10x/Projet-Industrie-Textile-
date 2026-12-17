@@ -173,8 +173,8 @@ final List<Tutoriel> tousLesTutoriels = [
           texte: 'La jauge compare le stock au seuil de sécurité. « Enregistrer réception » ajoute une livraison du fournisseur. Touchez la carte pour la modifier.'),
       EtapeVisite(cible: Reperes.nouvelleMatiere, icone: Icons.add, titre: 'Nouvelle matière',
           texte: 'Ajoutez une matière : catégorie, fournisseur, unité (yards, kg, flacons…), quantité et seuil.'),
-      EtapeVisite(cible: Reperes.reappro, icone: Icons.local_shipping_outlined, titre: 'Tout réapprovisionner',
-          texte: 'Après une grosse livraison, remet d’un coup toutes les matières au-dessus de leur seuil.'),
+      EtapeVisite(cible: Reperes.reappro, icone: Icons.local_shipping_outlined, titre: 'Réceptionner une livraison',
+          texte: 'Saisissez en une fois les quantités vraiment livrées, matière par matière. Plus bas, « Voir les mouvements de stock » montre chaque entrée et chaque sortie.'),
     ],
   ),
   Tutoriel(
@@ -195,7 +195,7 @@ final List<Tutoriel> tousLesTutoriels = [
       EtapeVisite(cible: Reperes.premiereMatiere, preparer: _onglet(1), icone: Icons.add_box_outlined, titre: 'Ou depuis Stocks',
           texte: 'Sur la carte de la matière, touchez « Enregistrer réception », puis la quantité livrée (en yards, kg ou flacons).'),
       EtapeVisite(cible: Reperes.reappro, icone: Icons.local_shipping_outlined, titre: 'Grosse livraison',
-          texte: '« Tout réapprovisionner » remet en une fois toutes les matières au-dessus de leur seuil.'),
+          texte: '« Réceptionner une livraison » permet de saisir plusieurs matières en une fois.'),
     ],
   ),
   Tutoriel(
@@ -211,9 +211,9 @@ final List<Tutoriel> tousLesTutoriels = [
       EtapeVisite(cible: Reperes.pipeline, icone: Icons.swap_calls, titre: 'Les 5 étapes',
           texte: 'Préparation, cirage, cuves, séchage, finition. Touchez une étape pour voir ses lots.'),
       EtapeVisite(cible: Reperes.lotsEtape, icone: Icons.check_circle_outline, titre: 'Faire avancer un lot',
-          texte: 'Le bouton de chaque lot le passe à l’étape suivante. Après la finition, les pièces rejoignent la boutique.'),
+          texte: 'Le bouton de chaque lot le passe à l’étape suivante. En finition, « Contrôler » ouvre le contrôle qualité : les pièces conformes entrent en stock, les autres sont reprises en cuve ou mises au rebut.'),
       EtapeVisite(cible: Reperes.actionsRapides, preparer: _onglet(0), icone: Icons.playlist_add, titre: 'Lancer un lot',
-          texte: '« + Nouveau lot » : choisissez le motif, l’artisan et le métrage. Le lot démarre à l’étape 1.'),
+          texte: '« + Nouveau lot » : choisissez la pièce et sa taille, le nombre, les matières utilisées et l’artisan. Les matières sont retirées du stock.'),
     ],
   ),
   Tutoriel(
@@ -225,9 +225,9 @@ final List<Tutoriel> tousLesTutoriels = [
     couleur: const Color(0xFF031636),
     etapes: () => [
       EtapeVisite(cible: Reperes.cuves, preparer: _onglet(2, sous: 0), icone: Icons.waves, titre: 'L’état des cuves',
-          texte: 'En bas de « Production », chaque cuve montre son niveau de bain et sa température.'),
-      const EtapeVisite(icone: Icons.palette_outlined, titre: 'Lire les couleurs',
-          texte: 'Barre verte : la cuve est prête pour l’immersion. Barre orange : le bain est bas, il faut le recompléter avant de teindre.'),
+          texte: 'En bas de « Production », chaque cuve montre son état, son niveau de bain et les lots qui y trempent.'),
+      const EtapeVisite(icone: Icons.edit_outlined, titre: 'Faire un relevé',
+          texte: 'Touchez une cuve pour noter son état, son niveau et sa température. La date du relevé s’affiche sur la carte.'),
     ],
   ),
   Tutoriel(

@@ -85,6 +85,30 @@ class RappelsService {
     }
   }
 
+  static const _canalStocks = AndroidNotificationDetails(
+    'stocks',
+    'Alertes de stock',
+    channelDescription: 'Prévient quand une matière ou une pièce passe sous son seuil',
+    importance: Importance.high,
+    priority: Priority.high,
+    color: Color(0xFFA23E18),
+  );
+
+  /// Prévient qu'un article vient de passer sous son seuil.
+  static Future<void> alerterStock(String articleId, String titre, String detail) async {
+    if (!_pret) return;
+    try {
+      await _plugin.show(
+        0x40000000 + (articleId.hashCode & 0x0FFFFFFF),
+        titre,
+        detail,
+        const NotificationDetails(android: _canalStocks, iOS: DarwinNotificationDetails()),
+      );
+    } catch (e) {
+      debugPrint('Alerte de stock non affichée : $e');
+    }
+  }
+
   /// Notification immédiate (pour tester les rappels depuis la fiche).
   static Future<void> testerMaintenant(ReservationAtelier r) async {
     await initialiser();

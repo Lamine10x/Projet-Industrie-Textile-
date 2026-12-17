@@ -1,17 +1,8 @@
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
+import '../models/lot_atelier.dart';
 import '../models/reservation_atelier.dart';
 import 'base_locale.dart';
-
-/// Lot de production tel qu'enregistré.
-class LotEnregistre {
-  final String id;
-  final String motif;
-  final String artisan;
-  final int metres;
-  final int etape;
-  const LotEnregistre(this.id, this.motif, this.artisan, this.metres, this.etape);
-}
 
 /// Ligne d'une vente de caisse.
 class LigneVente {
@@ -107,22 +98,31 @@ class DepotAtelier {
   Future<void> supprimerMatiere(String id) => db.delete('matieres', where: 'id = ?', whereArgs: [id]);
 
   // ---------------------------------------------------------------- lots
-  Future<List<LotEnregistre>> chargerLots() async {
-    final r = await db.query('lots', orderBy: 'ordre ASC');
-    return [
-      for (final l in r)
-        LotEnregistre(l['id'] as String, l['motif'] as String, l['artisan'] as String, l['metres'] as int, l['etape'] as int),
-    ];
-  }
+  Future<List<LotAtelier>> chargerLots() async => (await db.query('lots', orderBy: 'ordre ASC')).map(LotAtelier.depuisLigne).toList();
 
   /// Remplace la liste des lots (l'ordre d'affichage est conservé).
-  Future<void> sauverLots(List<LotEnregistre> lots) => db.transaction((t) async {
+  Future<void> sauverLots(List<Map<String, Object?>> lignes) => db.transaction((t) async {
         await t.delete('lots');
-        for (var i = 0; i < lots.length; i++) {
-          final l = lots[i];
-          await t.insert('lots', {'id': l.id, 'motif': l.motif, 'artisan': l.artisan, 'metres': l.metres, 'etape': l.etape, 'ordre': i});
+        for (final l in lignes) {
+          await t.insert('lots', l);
         }
       });
+
+  // ---------------------------------------------------------------- cuves
+  Future<List<CuveTeinture>> chargerCuves() async => (await db.query('cuves', orderBy: 'rowid ASC')).map(CuveTeinture.depuisLigne).toList();
+
+  Future<void> sauverCuve(CuveTeinture c) async {
+    final n = await db.update('cuves', c.versLigne(), where: 'id = ?', whereArgs: [c.id]);
+    if (n == 0) await db.insert('cuves', c.versLigne());
+  }
+
+  Future<void> supprimerCuve(String id) => db.delete('cuves', where: 'id = ?', whereArgs: [id]);
+
+  // ---------------------------------------------------------------- mouvements de stock
+  Future<void> ajouterMouvement(MouvementStock m) => db.insert('mouvements', m.versLigne());
+
+  Future<List<MouvementStock>> chargerMouvements({int limite = 200}) async =>
+      (await db.query('mouvements', orderBy: 'date DESC, id DESC', limit: limite)).map(MouvementStock.depuisLigne).toList();
 
   // ---------------------------------------------------------------- réservations
   Future<List<ReservationAtelier>> chargerReservations() async {

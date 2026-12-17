@@ -1,10 +1,14 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../widgets/jcoco_visuels.dart';
+import '../models/lot_atelier.dart';
 import '../models/reservation_atelier.dart';
 import 'agenda_service.dart';
 import 'rappels_service.dart';
 import '../data/depot_atelier.dart';
+
+export '../models/lot_atelier.dart';
 
 class PieceBatik {
   final String id;
@@ -140,19 +144,7 @@ class MatierePremiere {
     return 'SURVEILLANCE';
   }
 
-  String formater(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1).replaceAll('.', ',');
-}
-
-/// Lot en fabrication dans le pipeline (étapes 1 à 5).
-class LotAtelier {
-  final String id;
-  final String motif;
-  final String artisan;
-  final int metres;
-  int etape;
-
-  LotAtelier({required this.id, required this.motif, required this.artisan, required this.metres, required this.etape});
+  String formater(double v) => formaterQuantite(v);
 }
 
 class LignePanier {
@@ -195,9 +187,13 @@ class AppState extends ChangeNotifier {
       await depot.marquerInitialise();
     } else {
       await _chargerCatalogue(depot);
+      final tous = await depot.chargerLots();
       lots
         ..clear()
-        ..addAll((await depot.chargerLots()).map((l) => LotAtelier(id: l.id, motif: l.motif, artisan: l.artisan, metres: l.metres, etape: l.etape)));
+        ..addAll(tous.where((l) => !l.estTermine));
+      lotsTermines
+        ..clear()
+        ..addAll(tous.where((l) => l.estTermine));
       reservations
         ..clear()
         ..addAll(await depot.chargerReservations());
@@ -210,6 +206,15 @@ class AppState extends ChangeNotifier {
     ventes
       ..clear()
       ..addAll(await depot.chargerVentes());
+    mouvements
+      ..clear()
+      ..addAll(await depot.chargerMouvements());
+    cuves
+      ..clear()
+      ..addAll(await depot.chargerCuves());
+    objectifs
+      ..clear()
+      ..addAll((jsonDecode(await depot.lireMeta('objectifs_mois') ?? '{}') as Map).cast<String, int>());
     notifyListeners();
   }
 
@@ -267,28 +272,35 @@ class AppState extends ChangeNotifier {
 
   String nouvelId(String prefixe) => '$prefixe-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
 
-  void enregistrerPiece(PieceBatik p) {
-    if (!pieces.contains(p)) pieces.add(p);
+  /// [stockAvant] : stock avant la saisie, pour garder une trace de la correction.
+  void enregistrerPiece(PieceBatik p, {int? stockAvant}) {
+    final nouvelle = !pieces.contains(p);
+    if (nouvelle) pieces.add(p);
+    if (stockAvant != null) _mouvementPiece(p, p.stock - stockAvant, nouvelle ? 'Stock de départ' : 'Correction manuelle');
     final ordre = pieces.indexOf(p);
     _persister((d) => d.sauverPiece(p.versLigne(ordre)));
     notifyListeners();
   }
 
   void supprimerPiece(PieceBatik p) {
+    _mouvementPiece(p, -p.stock, 'Retirée du catalogue', alerte: false);
     pieces.remove(p);
     panier.removeWhere((l) => l.piece == p);
     _persister((d) => d.supprimerPiece(p.id));
     notifyListeners();
   }
 
-  void enregistrerMatiere(MatierePremiere m) {
-    if (!matieres.contains(m)) matieres.add(m);
+  void enregistrerMatiere(MatierePremiere m, {double? quantiteAvant}) {
+    final nouvelle = !matieres.contains(m);
+    if (nouvelle) matieres.add(m);
+    if (quantiteAvant != null) _mouvementMatiere(m, m.quantite - quantiteAvant, nouvelle ? 'Stock de départ' : 'Correction manuelle');
     final ordre = matieres.indexOf(m);
     _persister((d) => d.sauverMatiereComplete(m.versLigne(ordre)));
     notifyListeners();
   }
 
   void supprimerMatiere(MatierePremiere m) {
+    _mouvementMatiere(m, -m.quantite, 'Matière supprimée');
     matieres.remove(m);
     _persister((d) => d.supprimerMatiere(m.id));
     notifyListeners();
@@ -314,7 +326,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _sauverLots() async => _depot?.sauverLots([
-        for (final l in lots) LotEnregistre(l.id, l.motif, l.artisan, l.metres, l.etape),
+        for (final (i, l) in [...lots, ...lotsTermines].indexed) l.versLigne(i),
       ]);
 
   // ---------------------------------------------------------------------------
@@ -336,7 +348,9 @@ class AppState extends ChangeNotifier {
       ],
     );
     for (final l in panier) {
-      l.piece.stock = (l.piece.stock - l.quantite).clamp(0, 1 << 31);
+      final avant = l.piece.stock;
+      l.piece.stock = (avant - l.quantite).clamp(0, 1 << 31);
+      _mouvementPiece(l.piece, l.piece.stock - avant, tarifRegime == 'gros' ? 'Vente en gros' : 'Vente au détail');
       final p = l.piece;
       _persister((d) => d.sauverStockPiece(p.id, p.stock));
     }
@@ -421,19 +435,133 @@ class AppState extends ChangeNotifier {
   static const List<String> nomsEtapes = ['Prépa', 'Cirage', 'Cuves', 'Séchage', 'Finition'];
 
   final List<LotAtelier> lots = [
-    LotAtelier(id: '#BTK-2026-042', motif: 'Pagne Océan Bassam', artisan: 'Koffi Aya', metres: 120, etape: 3),
-    LotAtelier(id: '#BTK-2026-043', motif: 'Liane de Bassam (Awa K.)', artisan: 'Yao Kouassi', metres: 40, etape: 2),
-    LotAtelier(id: '#BTK-2026-044', motif: 'Soleil de Sassandra', artisan: 'Fatou Koné', metres: 16, etape: 4),
-    LotAtelier(id: '#BTK-2026-045', motif: 'Terres d’Ivoire & Ocre', artisan: 'Kouamé Brou', metres: 24, etape: 1),
+    LotAtelier(id: '#BTK-2026-042', motif: 'Pagne Océan Bassam', artisan: 'Koffi Aya', pieces: 30, etape: 3),
+    LotAtelier(id: '#BTK-2026-043', motif: 'Liane de Bassam (Awa K.)', artisan: 'Yao Kouassi', pieces: 10, etape: 2),
+    LotAtelier(id: '#BTK-2026-044', motif: 'Soleil de Sassandra', artisan: 'Fatou Koné', pieces: 4, pieceId: '#BTK-SAV-03', etape: 4),
+    LotAtelier(id: '#BTK-2026-045', motif: 'Terres d’Ivoire & Ocre', artisan: 'Kouamé Brou', pieces: 6, pieceId: '#BTK-OCR-02', etape: 1),
   ];
 
   List<LotAtelier> lotsALEtape(int etape) => lots.where((l) => l.etape == etape).toList();
 
   int _compteurLots = 46;
 
-  /// Ajoute un nouveau lot à l'étape 1 (Prépa) et l'affiche dans le pipeline.
-  LotAtelier lancerLot({required String motif, required String artisan, required int metres}) {
-    final lot = LotAtelier(id: '#BTK-2026-${(_compteurLots++).toString().padLeft(3, '0')}', motif: motif, artisan: artisan, metres: metres, etape: 1);
+  /// Lots contrôlés et terminés, du plus récent au plus ancien.
+  final List<LotAtelier> lotsTermines = [];
+
+  PieceBatik? pieceParId(String? id) => pieces.where((p) => p.id == id).firstOrNull;
+
+  static double _arrondi(double v) => (v * 1000).round() / 1000;
+
+  // ---- Cuves de teinture
+  final List<CuveTeinture> cuves = [
+    CuveTeinture(id: 'CUVE-1', nom: 'Indigo', couleur: 0xFF283593),
+    CuveTeinture(id: 'CUVE-2', nom: 'Ocre', couleur: 0xFFA23E18),
+    CuveTeinture(id: 'CUVE-3', nom: 'Vert savane', couleur: 0xFF059669),
+  ];
+
+  CuveTeinture? cuveParId(String id) => cuves.where((c) => c.id == id).firstOrNull;
+
+  /// Lots qui trempent en ce moment dans cette cuve.
+  List<LotAtelier> lotsDansCuve(CuveTeinture c) => lotsALEtape(LotAtelier.etapeReprise).where((l) => l.cuve == c.id).toList();
+
+  void enregistrerCuve(CuveTeinture c) {
+    if (!cuves.contains(c)) cuves.add(c);
+    _persister((d) => d.sauverCuve(c));
+    notifyListeners();
+  }
+
+  void supprimerCuve(CuveTeinture c) {
+    cuves.remove(c);
+    _persister((d) => d.supprimerCuve(c.id));
+    notifyListeners();
+  }
+
+  void affecterCuve(LotAtelier lot, String cuveId) {
+    lot.cuve = cuveId;
+    _persister((_) => _sauverLots());
+    notifyListeners();
+  }
+
+  void planifierLot(LotAtelier lot, DateTime? prevu) {
+    lot.prevu = prevu;
+    _persister((_) => _sauverLots());
+    notifyListeners();
+  }
+
+  List<LotAtelier> get lotsEnRetard => lots.where((l) => l.enRetard).toList();
+
+  /// Efface un lot terminé de l'historique, sans toucher aux stocks.
+  void effacerLotTermine(LotAtelier lot) {
+    if (!lotsTermines.remove(lot)) return;
+    _persister((_) => _sauverLots());
+    notifyListeners();
+  }
+
+  List<String> get artisansConnus => {
+        for (final l in [...lots, ...lotsTermines]) l.artisan,
+      }.take(8).toList();
+
+  /// Matières à prévoir : le tissu selon la taille ; le reste d'après le dernier
+  /// lot de la même pièce (aucune recette n'est inventée).
+  Map<String, double> matieresProposees(PieceBatik piece, int nombre) {
+    final prevu = <String, double>{};
+    final anciens = [...lots, ...lotsTermines].where((l) => l.pieceId == piece.id && l.consommations.isNotEmpty && l.lance != null).toList()
+      ..sort((a, b) => b.lance!.compareTo(a.lance!));
+    if (anciens.isNotEmpty) {
+      final dernier = anciens.first;
+      for (final c in dernier.consommations) {
+        prevu[c.matiereId] = _arrondi(c.quantite / dernier.piecesLancees * nombre);
+      }
+      return prevu;
+    }
+    if (piece.yards == 0) return prevu;
+    for (final m in matieres.where((m) => m.categorie == 'tissu')) {
+      final unite = m.unite.toLowerCase().trim();
+      final yards = (piece.yards * nombre).toDouble();
+      if (unite.startsWith('yard')) {
+        prevu[m.id] = yards;
+      } else if (unite == 'm' || unite.startsWith('mètre') || unite.startsWith('metre')) {
+        prevu[m.id] = _arrondi(yards * 0.9144);
+      } else {
+        continue;
+      }
+      break; // un seul tissu par lot est proposé
+    }
+    return prevu;
+  }
+
+  /// Lance un lot à l'étape 1 et retire du stock les matières utilisées.
+  LotAtelier lancerLot({
+    required PieceBatik piece,
+    required int pieces,
+    required String artisan,
+    String cuve = '',
+    DateTime? prevu,
+    List<ConsommationLot> consommations = const [],
+  }) {
+    final parId = {for (final m in matieres) m.id: m};
+    for (final c in consommations) {
+      final m = parId[c.matiereId];
+      if (m == null || c.quantite > m.quantite + 0.0001) throw StateError('Stock insuffisant : ${c.nom}');
+    }
+    final maintenant = DateTime.now();
+    final lot = LotAtelier(
+      id: '#BTK-${maintenant.year}-${(_compteurLots++).toString().padLeft(3, '0')}',
+      motif: piece.nom,
+      artisan: artisan,
+      pieces: pieces,
+      longueur: piece.longueur,
+      cuve: cuve,
+      pieceId: piece.id,
+      etape: 1,
+      lance: maintenant,
+      prevu: prevu,
+      consommations: [...consommations],
+      passages: [(etape: 1, date: maintenant)],
+    );
+    for (final c in consommations) {
+      _bougerMatiere(parId[c.matiereId]!, -c.quantite, 'Lot ${lot.id}');
+    }
     lots.insert(0, lot);
     activePipelineStep = 1;
     _persister((d) async {
@@ -442,6 +570,148 @@ class AppState extends ChangeNotifier {
     });
     notifyListeners();
     return lot;
+  }
+
+  void _allerEtape(LotAtelier lot, int etape) {
+    lot.etape = etape;
+    lot.passages.add((etape: etape, date: DateTime.now()));
+  }
+
+  /// Fait passer le lot à l'étape suivante. La dernière étape se termine
+  /// uniquement par un contrôle qualité ([controlerLot]).
+  void validerEtape(LotAtelier lot) {
+    if (lot.etape >= LotAtelier.etapeControle) return;
+    _allerEtape(lot, lot.etape + 1);
+    _majLots(lot.etape);
+  }
+
+  /// Corrige une étape validée par erreur.
+  void revenirEtape(LotAtelier lot) {
+    if (lot.etape <= 1 || lot.estTermine) return;
+    _allerEtape(lot, lot.etape - 1);
+    _majLots(lot.etape);
+  }
+
+  void _majLots(int etapeAffichee) {
+    activePipelineStep = etapeAffichee;
+    _persister((_) => _sauverLots());
+    notifyListeners();
+  }
+
+  /// Enregistre le contrôle : les pièces conformes entrent en stock, celles à
+  /// reprendre repartent en cuve, le lot se termine quand il n'en reste plus.
+  void controlerLot(LotAtelier lot, ControleQualite c, {PieceBatik? piece}) {
+    if (lot.etape != LotAtelier.etapeControle) throw StateError('Ce lot n’est pas à l’étape du contrôle.');
+    if (c.controlees == 0) throw ArgumentError('Aucune pièce contrôlée');
+    if (c.conformes > 0) {
+      if (piece == null) throw ArgumentError('Pièce du catalogue requise');
+      lot.pieceId = piece.id;
+      piece.stock += c.conformes;
+      _mouvementPiece(piece, c.conformes, 'Lot ${lot.id} contrôlé');
+      _persister((d) => d.sauverStockPiece(piece.id, piece.stock));
+    }
+    lot.controles.add(c);
+    if (c.reprises > 0) {
+      lot.pieces = c.reprises;
+      _allerEtape(lot, LotAtelier.etapeReprise);
+    } else {
+      lot.termine = c.date;
+      _allerEtape(lot, LotAtelier.etapeTermine);
+      lots.remove(lot);
+      lotsTermines.insert(0, lot);
+    }
+    _majLots(c.reprises > 0 ? LotAtelier.etapeReprise : LotAtelier.etapeControle);
+  }
+
+  /// Supprime un lot jamais contrôlé ; à l'étape 1, rien n'est encore utilisé :
+  /// les matières reviennent en stock.
+  void annulerLot(LotAtelier lot) {
+    if (lot.controles.isNotEmpty) return;
+    if (lot.etape == 1) {
+      for (final c in lot.consommations) {
+        final m = matieres.where((m) => m.id == c.matiereId).firstOrNull;
+        if (m != null) _bougerMatiere(m, c.quantite, 'Lot ${lot.id} supprimé');
+      }
+    }
+    lots.remove(lot);
+    _majLots(lot.etape);
+  }
+
+  // ---------------------------------------------------------------------------
+  // MOUVEMENTS DE STOCK ET BILAN DU MOIS
+  // ---------------------------------------------------------------------------
+  final List<MouvementStock> mouvements = [];
+
+  void _noterMouvement(MouvementStock m) {
+    if (m.quantite == 0) return;
+    mouvements.insert(0, m);
+    _persister((d) => d.ajouterMouvement(m));
+  }
+
+  /// À appeler une fois le stock de la pièce mis à jour.
+  void _mouvementPiece(PieceBatik p, int q, String motif, {bool alerte = true}) {
+    _noterMouvement(MouvementStock(
+        date: DateTime.now(), type: MouvementStock.piece, articleId: p.id, libelle: p.nom, quantite: q.toDouble(), unite: 'pcs', motif: motif));
+    if (alerte && q < 0 && p.enAlerte && p.stock - q > p.seuilAlerte) {
+      RappelsService.alerterStock(p.id, 'Stock bas : ${p.nom}', 'Il reste ${p.stock} pièce${p.stock > 1 ? 's' : ''} en ${p.longueur}. Pensez à lancer un lot.');
+    }
+  }
+
+  void _mouvementMatiere(MatierePremiere m, double q, String motif) => _noterMouvement(MouvementStock(
+      date: DateTime.now(), type: MouvementStock.matiere, articleId: m.id, libelle: m.nom, quantite: _arrondi(q), unite: m.unite, motif: motif));
+
+  void _bougerMatiere(MatierePremiere m, double q, String motif) {
+    final avant = m.quantite;
+    m.quantite = max(0, _arrondi(avant + q));
+    _mouvementMatiere(m, q, motif);
+    if (avant >= m.seuil && m.quantite < m.seuil) {
+      RappelsService.alerterStock(m.id, 'Stock bas : ${m.nom}', 'Il reste ${m.formater(m.quantite)} ${m.unite}, pour un seuil de ${m.formater(m.seuil)}. Pensez à en racheter.');
+    }
+    _persister((d) => d.sauverMatiere(m.id, m.quantite));
+  }
+
+  /// Objectifs de pièces conformes, par mois (« 2027-01 » → 80), fixés par le gérant.
+  final Map<String, int> objectifs = {};
+
+  static String cleMois(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+  int? objectifDe(DateTime mois) => objectifs[cleMois(mois)];
+
+  void definirObjectif(DateTime mois, int? n) {
+    if (n == null || n <= 0) {
+      objectifs.remove(cleMois(mois));
+    } else {
+      objectifs[cleMois(mois)] = n;
+    }
+    _persister((d) => d.ecrireMeta('objectifs_mois', jsonEncode(objectifs)));
+    notifyListeners();
+  }
+
+  List<ControleQualite> controlesDe(DateTime mois) => [
+        for (final l in [...lots, ...lotsTermines])
+          for (final c in l.controles)
+            if (c.date.year == mois.year && c.date.month == mois.month) c,
+      ];
+
+  List<ControleQualite> get controlesDuMois => controlesDe(DateTime.now());
+
+  int piecesConformes(DateTime mois) => controlesDe(mois).fold(0, (t, c) => t + c.conformes);
+
+  /// Mois de la saison de production (janvier à juin) : celle en cours, sinon la prochaine.
+  static List<DateTime> moisDeSaison([DateTime? maintenant]) {
+    final n = maintenant ?? DateTime.now();
+    final annee = n.month <= 6 ? n.year : n.year + 1;
+    return [for (var m = 1; m <= 6; m++) DateTime(annee, m)];
+  }
+
+  /// Stock de pièces finies par taille, de la plus courte à la plus longue.
+  Map<String, int> get stockParTaille {
+    final r = <String, int>{};
+    for (final p in pieces) {
+      r[p.longueur] = (r[p.longueur] ?? 0) + p.stock;
+    }
+    int rang(String t) => LotAtelier.yardsDe(t) == 0 ? 1 << 20 : LotAtelier.yardsDe(t);
+    return {for (final t in r.keys.toList()..sort((a, b) => rang(a).compareTo(rang(b)))) t: r[t]!};
   }
 
   // ---------------------------------------------------------------------------
@@ -563,19 +833,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fait passer le lot à l'étape suivante ; retourne le nom de la nouvelle étape.
-  String validerEtape(LotAtelier lot) {
-    if (lot.etape < 5) {
-      lot.etape++;
-      activePipelineStep = lot.etape;
-    } else {
-      lots.remove(lot);
-    }
-    _persister((_) => _sauverLots());
-    notifyListeners();
-    return lot.etape <= 5 ? nomsEtapes[lot.etape - 1] : 'Terminé';
-  }
-
   // Matières premières (intrants) suivies contre les ruptures
   final List<MatierePremiere> matieres = [
     MatierePremiere(
@@ -607,23 +864,8 @@ class AppState extends ChangeNotifier {
     ),
   ];
 
-  /// Remet chaque matière sous le seuil au double de son seuil.
-  int reapprovisionnerTout() {
-    var n = 0;
-    for (final m in matieres) {
-      if (m.ratio < 1) {
-        m.quantite = m.seuil * 2;
-        _persister((d) => d.sauverMatiere(m.id, m.quantite));
-        n++;
-      }
-    }
-    notifyListeners();
-    return n;
-  }
-
   void enregistrerReception(MatierePremiere m, double quantiteRecue) {
-    m.quantite += quantiteRecue;
-    _persister((d) => d.sauverMatiere(m.id, m.quantite));
+    _bougerMatiere(m, quantiteRecue, 'Réception');
     notifyListeners();
   }
 

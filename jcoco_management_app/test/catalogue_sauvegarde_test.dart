@@ -12,6 +12,17 @@ import 'package:jcoco_management_app/screens/statistiques_screen.dart';
 import 'package:jcoco_management_app/services/app_state.dart';
 import 'package:jcoco_management_app/services/sauvegarde_service.dart';
 
+/// Retire du schéma actuel ce qui n'existait pas en version 2.
+Future<void> versSchemaV2(Database db) async {
+  await db.execute('ALTER TABLE reservations DROP COLUMN enfants');
+  for (final c in BaseLocale.colonnesLotsV4) {
+    await db.execute('ALTER TABLE lots DROP COLUMN ${c.split(' ').first}');
+  }
+  await db.execute('ALTER TABLE lots DROP COLUMN prevu');
+  await db.execute('DROP TABLE mouvements');
+  await db.execute('DROP TABLE cuves');
+}
+
 void main() {
   sqfliteFfiInit();
   late Directory tmp;
@@ -30,7 +41,7 @@ void main() {
             await BaseLocale.creerSchema(db);
             await db.execute('DROP TABLE pieces');
             await db.execute('DROP TABLE matieres');
-            await db.execute('ALTER TABLE reservations DROP COLUMN enfants');
+            await versSchemaV2(db);
             await db.execute('CREATE TABLE pieces (id TEXT PRIMARY KEY, stock INTEGER NOT NULL)');
             await db.execute('CREATE TABLE matieres (id TEXT PRIMARY KEY, quantite REAL NOT NULL)');
           },
@@ -133,15 +144,20 @@ void main() {
           version: 2,
           onCreate: (db, v) async {
             await BaseLocale.creerSchema(db);
-            await db.execute('ALTER TABLE reservations DROP COLUMN enfants');
+            await versSchemaV2(db);
           },
         ));
+    await v2.insert('lots', {'id': 'L1', 'motif': 'M', 'artisan': 'A', 'metres': 110, 'etape': 3, 'ordre': 0});
     await v2.insert('reservations', ancienneResa('RES-1', statut: 1));
     await v2.insert('reservations', ancienneResa('RES-2', statut: 2));
     await v2.insert('reservations', ancienneResa('RES-3', statut: 1, encaisse: 80000));
     await v2.close();
 
     final depot = await DepotAtelier.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
+    final lot = (await depot.chargerLots()).single;
+    expect((lot.pieces, lot.longueur, lot.etape), (30, '4 yards', 3));
+    expect(await depot.chargerMouvements(), isEmpty);
+    expect((await depot.chargerCuves()).map((c) => c.niveau), [null, null, null]);
     verifierAnciennes(await depot.chargerReservations());
     await depot.fermer();
   });

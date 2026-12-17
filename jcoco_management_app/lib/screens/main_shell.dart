@@ -12,6 +12,7 @@ import '../widgets/jcoco_visuels.dart';
 import '../services/rappels_service.dart';
 import 'ateliers_clients.dart';
 import 'catalogue_formulaires.dart';
+import 'production_sheets.dart';
 import 'statistiques_screen.dart';
 import 'agenda_sheet.dart';
 import 'sauvegarde_sheet.dart';
@@ -981,7 +982,7 @@ class _MainShellState extends State<MainShell> {
           children: [
             Expanded(
               child: _buildThumbAction(Icons.playlist_add, '+ Nouveau lot', AppColors.primary, () {
-                _showNouveauLotModal();
+                _nouveauLot();
               }),
             ),
             const SizedBox(width: 8),
@@ -1002,8 +1003,8 @@ class _MainShellState extends State<MainShell> {
   String _metresEtape(int etape, String defaut) {
     final lots = _state.lotsALEtape(etape);
     if (lots.isEmpty) return defaut;
-    final m = lots.fold<int>(0, (t, l) => t + l.metres);
-    return '$m m · ${lots.map((l) => l.motif).take(2).join(', ')}';
+    final n = lots.fold<int>(0, (t, l) => t + l.pieces);
+    return '$n pièce${n > 1 ? 's' : ''} · ${lots.map((l) => l.motif).take(2).join(', ')}';
   }
 
   Widget _resumeDuJour() {
@@ -1133,7 +1134,7 @@ class _MainShellState extends State<MainShell> {
           icone: Icons.checkroom,
           progression: p.seuilAlerte == 0 ? 1 : (p.stock / p.seuilAlerte).clamp(0.0, 1.0),
           action: 'Lancer un lot',
-          onAction: _showNouveauLotModal,
+          onAction: () => _nouveauLot(p),
           image: p.imageUri,
         );
       }),
@@ -1442,6 +1443,11 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  String? _tailleFiltre;
+
+  /// Taille affichée au catalogue ; revient à « toutes » si elle n'existe plus.
+  String? get _taille => _state.stockParTaille.containsKey(_tailleFiltre) ? _tailleFiltre : null;
+
   Widget _buildStocksView() {
     return ListView(
       scrollCacheExtent: const ScrollCacheExtent.pixels(4000),
@@ -1473,12 +1479,9 @@ class _MainShellState extends State<MainShell> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              onPressed: () {
-                final n = _state.reapprovisionnerTout();
-                afficherNotification(context, n == 0 ? 'Tous les stocks sont déjà au-dessus du seuil' : 'Tous les stocks réapprovisionnés !');
-              },
+              onPressed: () => ouvrirReceptionLivraison(context, _state),
               child: const Text(
-                'Tout\nréapprovisionner',
+                'Réceptionner\nune livraison',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, height: 1.2),
               ),
@@ -1508,7 +1511,12 @@ class _MainShellState extends State<MainShell> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
-        const SizedBox(height: 22),
+        TextButton.icon(
+          onPressed: () => ouvrirMouvements(context, _state),
+          icon: const Icon(Icons.swap_vert, size: 18),
+          label: const Text('Voir les mouvements de stock'),
+        ),
+        const SizedBox(height: 14),
 
         // Synthèse des pièces finies (calculée)
         repere(Reperes.syntheseCatalogue, _syntheseCatalogue()),
@@ -1533,6 +1541,19 @@ class _MainShellState extends State<MainShell> {
             ),
           ],
         ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final (t, nom) in [(null, 'Toutes les tailles'), for (final e in _state.stockParTaille.entries) (e.key, '${e.key} : ${e.value}')])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(label: Text(nom), selected: _taille == t, onSelected: (_) => setState(() => _tailleFiltre = t)),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
         const Text('Touchez une pièce pour modifier son prix, son stock ou sa photo.', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
         const SizedBox(height: 10),
         if (_state.pieces.isEmpty)
@@ -1541,7 +1562,7 @@ class _MainShellState extends State<MainShell> {
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
             child: const Text('Aucune pièce au catalogue. Touchez « Ajouter ».', textAlign: TextAlign.center),
           ),
-        ..._state.pieces.asMap().entries.map((e) {
+        ..._state.pieces.where((p) => _taille == null || p.longueur == _taille).toList().asMap().entries.map((e) {
           final p = e.value;
           final couleur = p.stock == 0 ? AppColors.error : (p.enAlerte ? const Color(0xFFF2734B) : AppColors.emeraldSuccess);
           return ApparitionDecalee(
@@ -1826,69 +1847,7 @@ class _MainShellState extends State<MainShell> {
       scrollCacheExtent: const ScrollCacheExtent.pixels(4000),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
-        // Bannière Haute Saison (Jan – Juin)
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(18)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.wb_sunny, color: AppColors.secondaryFixed, size: 16),
-                      SizedBox(width: 6),
-                      Text(
-                        'HAUTE SAISON (JAN – JUIN)',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondaryFixed, letterSpacing: 0.8),
-                      ),
-                    ],
-                  ),
-                  Text('Cadence +18%', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Objectif : 65 pièces',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white),
-              ),
-              const Text('42 pièces façonnées ce mois · 64% de complétion', style: TextStyle(fontSize: 12, color: AppColors.primaryFixedDim)),
-              const SizedBox(height: 10),
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 0.64),
-                duration: const Duration(milliseconds: 1100),
-                curve: Curves.easeOutCubic,
-                builder: (ctx, v, _) => Container(
-                  height: 8,
-                  decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(6)),
-                  alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(
-                    widthFactor: v,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(6),
-                        gradient: const LinearGradient(colors: [AppColors.secondary, AppColors.ocreGold]),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Bassam Atelier n°1', style: TextStyle(fontSize: 11, color: Colors.white60)),
-                  Text(
-                    'Reste 23 pièces',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondaryFixed),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        _banniereObjectif(),
 
         const SizedBox(height: 20),
 
@@ -1916,11 +1875,11 @@ class _MainShellState extends State<MainShell> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _buildPipelineStep(1, '01 · Prépa', 'Tissus Reçus', '6 rouleaux en attente', '${_state.lotsALEtape(1).length}'),
-              _buildPipelineStep(2, '02 · Cirage', 'Cire d’Abeille', 'Motifs à la main', '${_state.lotsALEtape(2).length}'),
-              _buildPipelineStep(3, '03 · Cuves', 'Teinture Indigo', 'Cuves #2 et #3 actives', '${_state.lotsALEtape(3).length}'),
-              _buildPipelineStep(4, '04 · Séchage', 'Déparaffinage', 'Étendoir plein air', '${_state.lotsALEtape(4).length}'),
-              _buildPipelineStep(5, '05 · Finition', 'Calibrage', 'Prêt pour boutique', '${_state.lotsALEtape(5).length}'),
+              _buildPipelineStep(1, '01 · Prépa', 'Tissus Reçus', _piecesEtape(1), '${_state.lotsALEtape(1).length}'),
+              _buildPipelineStep(2, '02 · Cirage', 'Cire d’Abeille', _piecesEtape(2), '${_state.lotsALEtape(2).length}'),
+              _buildPipelineStep(3, '03 · Cuves', 'Teinture Indigo', _piecesEtape(3), '${_state.lotsALEtape(3).length}'),
+              _buildPipelineStep(4, '04 · Séchage', 'Déparaffinage', _piecesEtape(4), '${_state.lotsALEtape(4).length}'),
+              _buildPipelineStep(5, '05 · Finition', 'Contrôle qualité', _piecesEtape(5), '${_state.lotsALEtape(5).length}'),
             ],
           ),
         ),
@@ -1941,21 +1900,28 @@ class _MainShellState extends State<MainShell> {
           child: _carteLotsEtape(_state.activePipelineStep),
         ),
 
+        const SizedBox(height: 14),
+        _carteQualite(),
+
         const SizedBox(height: 20),
 
         // SURVEILLANCE DES CUVES
         Text(
           key: Reperes.cuves,
-          'ÉTAT DES CUVES D’INDIGO & DE TEINTURE',
+          'CUVES DE TEINTURE',
           style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
         ),
         const SizedBox(height: 10),
 
-        _buildCuveCard('Cuve #1 · Indigo Végétal Naturel', 85, 32, AppColors.primary, 'Fermentation active'),
-        _buildCuveCard('Cuve #2 · Ocre Latérite & Acacia', 42, 28, AppColors.secondary, 'Bain à recompléter'),
-        _buildCuveCard('Cuve #3 · Vert Savane & Écorces', 92, 30, AppColors.emeraldSuccess, 'Prête pour immersion'),
+        for (final c in _state.cuves) _buildCuveCard(c),
+        TextButton.icon(onPressed: () => ouvrirCuve(context, _state), icon: const Icon(Icons.add, size: 18), label: const Text('Ajouter une cuve')),
       ],
     );
+  }
+
+  String _piecesEtape(int etape) {
+    final n = _state.lotsALEtape(etape).fold<int>(0, (t, l) => t + l.pieces);
+    return n == 0 ? 'Aucune pièce' : '$n pièce${n > 1 ? 's' : ''}';
   }
 
   Widget _carteLotsEtape(int etape) {
@@ -1975,17 +1941,17 @@ class _MainShellState extends State<MainShell> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Lots assignés à l’étape $etape',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: AppColors.secondaryFixed, borderRadius: BorderRadius.circular(10)),
-                child: const Text(
-                  'Actif aujourd’hui',
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF7B290F)),
+              Expanded(
+                child: Text(
+                  'Étape $etape · ${AppState.nomsEtapes[etape - 1]}',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
                 ),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: AppColors.secondary),
+                onPressed: _nouveauLot,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Nouveau lot', style: TextStyle(fontWeight: FontWeight.w800)),
               ),
             ],
           ),
@@ -2003,7 +1969,9 @@ class _MainShellState extends State<MainShell> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Column(
+                    child: InkWell(
+                      onTap: () => ouvrirFicheLot(context, _state, lot),
+                      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
@@ -2016,8 +1984,14 @@ class _MainShellState extends State<MainShell> {
                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary),
                         ),
                         const SizedBox(height: 2),
-                        Text('Artisan : ${lot.artisan} (${lot.metres} mètres)', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                        Text('${lot.taille}\nArtisan : ${lot.artisan}', style: const TextStyle(fontSize: 12, height: 1.35, color: AppColors.onSurfaceVariant)),
+                        if (lot.prevu != null)
+                          Text(echeance(lot), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: lot.enRetard ? AppColors.error : AppColors.emeraldSuccess)),
+                        if (lot.controles.isNotEmpty)
+                          const Text('À reprendre après contrôle', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.error)),
+                        const Text('Voir le détail', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary)),
                       ],
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -2029,11 +2003,14 @@ class _MainShellState extends State<MainShell> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: () {
-                      final etapeAvant = lot.etape;
+                      if (lot.etape >= LotAtelier.etapeControle) {
+                        ouvrirControleQualite(context, _state, lot);
+                        return;
+                      }
                       _state.validerEtape(lot);
-                      afficherNotification(context, etapeAvant >= 5 ? '« ${lot.motif} » terminé, prêt pour la boutique !' : 'Lot passé à l’étape suivante avec succès');
+                      afficherNotification(context, '« ${lot.motif} » passe à l’étape ${AppState.nomsEtapes[lot.etape - 1]}');
                     },
-                    child: Text(lot.etape >= 5 ? 'Terminer' : 'Valider étape', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    child: Text(lot.etape >= LotAtelier.etapeControle ? 'Contrôler' : 'Valider étape', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                   ),
                 ],
               ),
@@ -2102,57 +2079,49 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _buildCuveCard(String nom, int niveau, int temp, Color couleur, String statut) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(color: couleur, shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    nom,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary),
-                  ),
-                ],
-              ),
-              Text(
-                '$temp°C',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.secondary),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Niveau du bain : $niveau%', style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
-              Text(
-                statut,
-                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: couleur),
+  Widget _buildCuveCard(CuveTeinture c) {
+    final couleur = Color(c.couleur);
+    final lots = _state.lotsDansCuve(c);
+    final mesures = [
+      c.niveau == null ? 'Niveau non relevé' : 'Bain à ${c.niveau} %',
+      if (c.temperature != null) '${c.temperature} °C',
+      if (c.releve != null) 'relevé le ${DateFormat('d MMM', 'fr_FR').format(c.releve!)}',
+    ];
+    return PressionAnimee(
+      onTap: () => ouvrirCuve(context, _state, cuve: c),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(radius: 6, backgroundColor: couleur),
+                const SizedBox(width: 8),
+                Expanded(child: Text(c.nom, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppColors.primary))),
+                Text(c.etat, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: couleur)),
+                const Icon(Icons.chevron_right, size: 18, color: AppColors.outline),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(mesures.join(' · '), style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+            if (lots.isNotEmpty)
+              Text('En cours : ${lots.map((l) => l.motif).join(', ')}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+            if (c.niveau != null) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(value: c.niveau! / 100, minHeight: 6, backgroundColor: Colors.grey.shade200, valueColor: AlwaysStoppedAnimation<Color>(couleur)),
               ),
             ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(value: niveau / 100, minHeight: 6, backgroundColor: Colors.grey.shade200, valueColor: AlwaysStoppedAnimation<Color>(couleur)),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -2950,218 +2919,108 @@ class _MainShellState extends State<MainShell> {
   // ==========================================
   // MODALE NOUVEAU LOT DE BATIK
   // ==========================================
-  void _showNouveauLotModal() {
-    final motifs = ['Liane de Bassam', 'Géométrique Kente', 'Soleil Sassandra', 'Écorce & Cire', 'Prestige Royal', 'Dégradé Savane'];
-    final artisans = ['Kouamé Brou · Chef teinturier', 'Awa Diallo · Tisserande', 'Yao Kouassi · Cirage cire', 'Fatou Koné · Finition'];
-    final cuves = ['Cuve #1 · Indigo Végétal (85%)', 'Cuve #2 · Ocre Latérite (42%)', 'Cuve #3 · Vert Savane (92%)'];
+  Future<void> _nouveauLot([PieceBatik? piece]) async {
+    final lot = await ouvrirNouveauLot(context, _state, piece: piece);
+    if (lot == null) return;
+    _state.setSousOngletAtelier(0);
+    _state.setActiveTab(2);
+  }
 
-    String? motifSelectionne;
-    String? artisanSelectionne;
-    String? cuveSelectionnee;
-    final longueurController = TextEditingController(text: '4');
-    final formKey = GlobalKey<FormState>();
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx2, setModalState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.of(ctx2).viewInsets.bottom + 24),
-              child: Form(
-                key: formKey,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          margin: const EdgeInsets.only(bottom: 16),
-                          decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
-                        ),
-                      ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
-                                child: const Icon(Icons.playlist_add, color: Colors.white, size: 18),
-                              ),
-                              const SizedBox(width: 10),
-                              const Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'ATELIER J.COCO',
-                                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: AppColors.secondary, letterSpacing: 0.6),
-                                  ),
-                                  Text(
-                                    'Nouveau Lot Batik',
-                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'MOTIF',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 6),
-                      DropdownButtonFormField<String>(
-                        value: motifSelectionne,
-                        decoration: InputDecoration(
-                          hintText: 'Choisir un motif batik...',
-                          prefixIcon: const Icon(Icons.palette_outlined, size: 18),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                        ),
-                        items: motifs
-                            .map(
-                              (m) => DropdownMenuItem(
-                                value: m,
-                                child: Text(m, style: const TextStyle(fontSize: 13)),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) => setModalState(() => motifSelectionne = v),
-                        validator: (v) => v == null ? 'Sélectionnez un motif' : null,
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'LONGUEUR (YARDS)',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: longueurController,
-                              keyboardType: TextInputType.number,
-                              decoration: InputDecoration(
-                                prefixIcon: const Icon(Icons.straighten, size: 18),
-                                suffixText: 'yards',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                              ),
-                              validator: (v) => (v == null || v.isEmpty) ? 'Requis' : null,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          ...['4', '6', '8'].map(
-                            (y) => GestureDetector(
-                              onTap: () => setModalState(() => longueurController.text = y),
-                              child: Container(
-                                margin: const EdgeInsets.only(left: 4),
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                decoration: BoxDecoration(color: longueurController.text == y ? AppColors.secondary : AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(8)),
-                                child: Text(
-                                  '$y Y',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: longueurController.text == y ? Colors.white : AppColors.onSurfaceVariant),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'ARTISAN ASSIGNÉ',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 6),
-                      DropdownButtonFormField<String>(
-                        value: artisanSelectionne,
-                        decoration: InputDecoration(
-                          hintText: 'Assigner un artisan...',
-                          prefixIcon: const Icon(Icons.person_outline, size: 18),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                        ),
-                        items: artisans
-                            .map(
-                              (a) => DropdownMenuItem(
-                                value: a,
-                                child: Text(a, style: const TextStyle(fontSize: 13)),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) => setModalState(() => artisanSelectionne = v),
-                        validator: (v) => v == null ? 'Assignez un artisan' : null,
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        "CUVE D'IMMERSION",
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: AppColors.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 6),
-                      DropdownButtonFormField<String>(
-                        value: cuveSelectionnee,
-                        decoration: InputDecoration(
-                          hintText: 'Sélectionner la cuve...',
-                          prefixIcon: const Icon(Icons.water_drop_outlined, size: 18),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                        ),
-                        items: cuves
-                            .map(
-                              (c) => DropdownMenuItem(
-                                value: c,
-                                child: Text(c, style: const TextStyle(fontSize: 12)),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) => setModalState(() => cuveSelectionnee = v),
-                        validator: (v) => v == null ? 'Choisissez une cuve' : null,
-                      ),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          ),
-                          onPressed: () {
-                            if (formKey.currentState!.validate()) {
-                              final motif = motifSelectionne!;
-                              final longueur = longueurController.text;
-                              final artisan = artisanSelectionne!;
-                              Navigator.pop(ctx);
-                              final lot = _state.lancerLot(motif: motif, artisan: artisan.split(' · ').first, metres: ((int.tryParse(longueur) ?? 4) * 0.9144).round());
-                              _state.setSousOngletAtelier(0);
-                              _state.setActiveTab(2);
-                              afficherNotification(context, 'Lot ${lot.id} « $motif » lancé à l’étape Prépa');
-                            }
-                          },
-                          icon: const Icon(Icons.rocket_launch, size: 18),
-                          label: const Text('LANCER LA PRODUCTION', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        ),
-                      ),
-                    ],
+  /// Avancement réel du mois : pièces validées au contrôle qualité.
+  Widget _banniereObjectif() {
+    final mois = DateTime.now();
+    final faites = _state.piecesConformes(mois);
+    final objectif = _state.objectifDe(mois);
+    final reste = (objectif ?? 0) - faites;
+    final nomMois = DateFormat('MMMM', 'fr_FR').format(mois);
+    return PressionAnimee(
+      onTap: () => modifierObjectif(context, _state, mois),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(18)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    mois.month <= 6 ? 'Haute saison, de janvier à juin' : 'Hors saison, reprise en janvier',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondaryFixed),
                   ),
                 ),
+                const Icon(Icons.edit_outlined, size: 16, color: Colors.white70),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '$faites pièce${faites > 1 ? 's' : ''}${objectif == null ? '' : ' sur $objectif'} en $nomMois',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white),
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: objectif == null ? 0 : (faites / objectif).clamp(0.0, 1.0),
+                minHeight: 8,
+                backgroundColor: const Color(0x33000000),
+                valueColor: const AlwaysStoppedAnimation(AppColors.ocreGold),
               ),
-            );
-          },
-        );
-      },
+            ),
+            const SizedBox(height: 6),
+            Text(
+              objectif == null
+                  ? 'Touchez pour fixer l’objectif du mois'
+                  : reste > 0
+                  ? 'Reste $reste pièce${reste > 1 ? 's' : ''} à valider au contrôle qualité' : 'Objectif atteint',
+              style: const TextStyle(fontSize: 12, color: AppColors.primaryFixedDim),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+              onPressed: () => ouvrirPlanning(context, _state),
+              icon: const Icon(Icons.calendar_month_outlined, size: 18),
+              label: const Text('Planning de la saison'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _carteQualite() {
+    final controles = _state.controlesDuMois;
+    final total = controles.fold<int>(0, (t, c) => t + c.controlees);
+    final conformes = controles.fold<int>(0, (t, c) => t + c.conformes);
+    final defauts = <String, int>{};
+    for (final d in controles.expand((c) => c.defauts)) {
+      defauts[d] = (defauts[d] ?? 0) + 1;
+    }
+    final frequent = defauts.isEmpty ? null : (defauts.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Qualité du mois', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary)),
+          const SizedBox(height: 6),
+          Text(
+            total == 0 ? 'Aucun contrôle ce mois-ci.' : '${(conformes * 100 / total).round()} % conformes ($conformes sur $total contrôlées)',
+            style: const TextStyle(fontSize: 13, color: AppColors.onSurface),
+          ),
+          if (frequent != null) Text('Défaut le plus fréquent : ${frequent.toLowerCase()}', style: const TextStyle(fontSize: 12.5, color: AppColors.onSurfaceVariant)),
+          TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: AppColors.secondary),
+            onPressed: () => ouvrirLotsTermines(context, _state),
+            child: Text('Voir les lots terminés (${_state.lotsTermines.length})'),
+          ),
+        ],
+      ),
     );
   }
 
