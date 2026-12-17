@@ -258,15 +258,24 @@
   var formPro = $("#form-pro");
   function demandePro() {
     if (!verifier(formPro, ["nom", "type", "message"], $("#erreur-pro"))) return null;
+    // Téléphone facultatif : contrôlé seulement s'il est rempli.
+    var tel = formPro.telephone, telephone = tel.value.trim();
+    tel.setAttribute("aria-invalid", String(!tel.checkValidity()));
+    if (!tel.checkValidity()) {
+      $("#erreur-pro").textContent = "Vérifiez le numéro de téléphone, par exemple +225 01 23 45 67 89.";
+      tel.focus();
+      return null;
+    }
     return {
       sujet: "Demande pro : " + formPro.type.value + " (" + formPro.nom.value.trim() + ")",
       lignes: [
         "Bonjour J.COCO, je vous contacte depuis votre site (espace pros).",
         "",
         "• De la part de : " + formPro.nom.value.trim(),
+      ].concat(telephone ? ["• Téléphone : " + telephone] : [], [
         "• Demande : " + formPro.type.value,
         "• Détails : " + formPro.message.value.trim(),
-      ],
+      ]),
     };
   }
   formPro.addEventListener("submit", function (e) {
