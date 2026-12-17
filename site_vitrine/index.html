@@ -19,27 +19,8 @@
 
   <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=24">
-  <script>
-    // Écran de chargement : la fleur se trace à l'ocre, les lettres se teinturent,
-    // la ligne de couture se remplit, puis double rideau indigo/terre. ~1,9 s,
-    // coupé au plus tard à 4,2 s ou dès qu'on touche l'écran.
-    (function () {
-      var racine = document.documentElement, debut = Date.now(), fini = false;
-      var minimum = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 300 : 1900;
-      racine.classList.add("js-chargement");
-      function terminer() {
-        if (fini) return;
-        fini = true;
-        racine.classList.add("chargement-fini");
-        racine.classList.remove("js-chargement");
-        setTimeout(function () { var c = document.getElementById("chargeur"); if (c) c.remove(); }, 950);
-      }
-      window.addEventListener("load", function () { setTimeout(terminer, Math.max(0, minimum - (Date.now() - debut))); });
-      setTimeout(terminer, 4200);
-      document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#chargeur")) terminer(); });
-    })();
-  </script>
+  <link rel="stylesheet" href="css/style.css?v=25">
+  <script src="js/chargement.js?v=25"></script>
 
   <script type="application/ld+json">
   {
@@ -54,7 +35,6 @@
       { "@type": "Offer", "name": "Atelier batik 2 h 30 · enfant", "price": "5000", "priceCurrency": "XOF" }
     ],
     "telephone": "+225 01 60 84 53 04",
-    "email": "coulibalykatinanj.coco@gmail.com",
     "address": { "@type": "PostalAddress", "streetAddress": "57VC+M5", "addressLocality": "Grand-Bassam", "addressCountry": "CI" },
     "geo": { "@type": "GeoCoordinates", "latitude": 5.194188, "longitude": -3.729563 },
     "hasMap": "https://www.google.com/maps/search/?api=1&query=Atelier+Batik+j+coco%2C+Grand-Bassam",
@@ -341,6 +321,9 @@
             <label>Nom et structure
               <input name="nom" autocomplete="organization" required placeholder="Ex. Boutique Awa, Abidjan">
             </label>
+            <label>Téléphone (facultatif)
+              <input type="tel" name="telephone" autocomplete="tel" maxlength="24" pattern="[0-9+ .\(\)\-]{8,24}" placeholder="Ex. +225 01 23 45 67 89">
+            </label>
             <label>Votre demande
               <select name="type" required>
                 <option>Commande en gros</option>
@@ -476,7 +459,7 @@
     <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.8c-.3-.5.3-.5.9-1.6.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.5 5.5 4.9 2 .9 2.9 1 3.9.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.2-.6-.4z"/></svg>
   </a>
 
-  <script src="js/config.js?v=24"></script>
-  <script src="js/main.js?v=24"></script>
+  <script src="js/config.js?v=25"></script>
+  <script src="js/main.js?v=25"></script>
 </body>
 </html>

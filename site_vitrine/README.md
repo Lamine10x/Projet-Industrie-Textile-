@@ -66,6 +66,13 @@ python -m http.server 5600
 
 Puis ouvrir <http://127.0.0.1:5600>.
 
+## Sécurité
+
+- Les formulaires n'envoient rien à un serveur : ils ouvrent WhatsApp ou la messagerie du visiteur.
+- Le fichier `_headers` contient les en-têtes de sécurité lus par Netlify. Tout nouveau service
+  externe (vidéo, statistiques…) doit y être autorisé, sinon le navigateur le bloque.
+- Ne jamais mettre de mot de passe ni de clé dans ces fichiers : tout le contenu du site est public.
+
 ## Mise en ligne
 
 Hébergement prévu sur Netlify avec un nom de domaine (le site n'est pas publié sur
