@@ -133,7 +133,9 @@ Le projet comprend deux parties distinctes, étroitement liées :
 ### Ventes et partenaires
 - **Caisse et ventes directes** : choix de la longueur (2, 4 ou 6 yards, rouleau), de la pièce et de la quantité.
 - **Tarif gros et tarif détail**, avec une remise dégressive proposée (à valider avec le client).
-- Enregistrement du mode de paiement : espèces, Wave, Orange Money ou Moov Money.
+- **Paiement en espèces** : calcul de la monnaie à rendre.
+- **Paiement Wave, Orange Money ou Moov Money** : la référence est lue dans le SMS de confirmation collé par le gérant et le montant est comparé. Une référence déjà utilisée est refusée ; sans référence, le paiement reste « à vérifier ».
+- **Reçus numérotés** (ventes et ateliers clients) : remise, référence et monnaie, envoi en PDF ou sur WhatsApp, consultables à tout moment.
 - **Décrémentation automatique du stock** à chaque vente.
 - **Commandes et partenaires** : suivi des demandes des structures de mode, avec réponse directe par WhatsApp.
 - Recette du jour, répartition grossistes et détail.
@@ -165,11 +167,12 @@ Site de présentation, modifié à la demande du client. Contenu proposé :
 ## 2.7 Choix techniques
 
 - **Application :** Flutter, Android en priorité.
-- **Données :** stockage local SQLite (9 tables, schéma version 5), sans serveur.
+- **Données :** stockage local SQLite (9 tables, schéma version 6), sans serveur.
 - **Notifications :** alertes de rupture locales, calculées sur le téléphone.
 - **Sécurité :** PIN et clés chiffrés dans l'espace sécurisé du téléphone (Keystore / Keychain).
 - **Sauvegarde :** export et restauration de toutes les données et des photos dans un fichier, sans le code PIN.
-- **Paiements :** le mode de paiement est enregistré, sans intégration des services de mobile money.
+- **Paiements :** contrôle du SMS de confirmation, sans liaison avec Wave, Orange Money ou Moov Money. Une confirmation automatique demande un serveur et des accès marchands.
+- **Reçus :** PDF de 80 mm de large, créés sur le téléphone sans Internet.
 - **Site vitrine :** site simple, hébergé séparément (nom de domaine à définir).
 
 ## 2.8 Livrables
@@ -246,7 +249,7 @@ flowchart LR
             UC41["Appliquer le tarif gros (-25 %)"]
             UC42["Encaisser (espèces / Wave / Orange Money)"]
             UC43["Décrémenter le stock"]
-            UC44["Envoyer le ticket sur WhatsApp"]
+            UC44["Envoyer le reçu (PDF / WhatsApp)"]
         end
 
         subgraph P5["Pilotage & données"]
@@ -308,7 +311,7 @@ classDiagram
         +controlerLot(lot, controle, piece) void
         +validerEtape(lot) String
         +ajouterAuPanier(piece) void
-        +enregistrerVente(mode, telephoneClient) Vente
+        +enregistrerVente(mode, client, reference, especesRecues) Vente
         +enregistrerReservation(r) int
         +marquerTutoVu(id) void
     }
@@ -394,6 +397,11 @@ classDiagram
         +String mode
         +String regime
         +String telephoneClient
+        +String nomClient
+        +String numero
+        +String reference
+        +int especesRecues
+        +aVerifier() bool
         +nombrePieces() int
     }
 
@@ -416,6 +424,8 @@ classDiagram
         +Set~Rappel~ rappels
         +int acompte
         +int remisePourcent
+        +String referencePaiement
+        +DateTime datePaiement
         +total() int
         +resteAPayer() int
     }
@@ -431,6 +441,22 @@ classDiagram
         +int enfant = 5000
         +Duration duree
         +total(adultes, enfants) int
+    }
+
+    class Recu {
+        +String numero
+        +int total
+        +String reference
+        +StatutRecu statut
+        +remise() int
+        +monnaie() int
+    }
+
+    class StatutRecu {
+        <<enumeration>>
+        paye
+        aVerifier
+        resteAPayer
     }
 
     class LigneFacture {
@@ -492,6 +518,9 @@ classDiagram
     LignePanier "*" --> "1" PieceBatik
     Vente "1" *-- "1..*" LigneVente : contient
     LigneVente "*" ..> "1" PieceBatik : pieceId
+    Recu ..> Vente : présente
+    Recu ..> ReservationAtelier : présente
+    Recu ..> StatutRecu
     ReservationAtelier "*" --> "1" FormuleAtelier
     ReservationAtelier ..> TarifAtelier : calcule le prix
     ReservationAtelier "1" *-- "*" LigneFacture : suppléments
@@ -542,7 +571,7 @@ flowchart TD
     subgraph Clients["Ateliers clients"]
         F -- Ateliers clients --> C1["Planifier la réservation (date, adultes, enfants, formule)"]
         C1 --> C2["Programmer les rappels, préparer le matériel"]
-        C2 --> C3["Établir la facture, encaisser l'acompte"]
+        C2 --> C3["Établir la facture, encaisser, émettre le reçu"]
     end
 
     subgraph Caisse["Caisse"]
@@ -550,10 +579,12 @@ flowchart TD
         V1 --> V2["Ajouter les pièces au panier"]
         V2 --> V3{"Mode de paiement"}
         V3 -- Espèces --> V5["Enregistrer la vente"]
-        V3 -- Wave / Orange Money --> V4["Lien Wave ou code USSD, confirmation manuelle"]
-        V4 --> V5
+        V3 -- Wave / Orange Money / Moov --> V4["Lien Wave ou code USSD, puis référence du SMS"]
+        V4 -- Référence valide --> V5
+        V4 -- Sans référence --> V8["Paiement à vérifier"]
+        V8 --> V5
         V5 --> V6["Stock décrémenté et vente sauvegardée"]
-        V6 --> V7["Ticket envoyé au client sur WhatsApp (optionnel)"]
+        V6 --> V7["Reçu numéroté, envoyé en PDF ou sur WhatsApp (optionnel)"]
     end
 
     S4 --> Fin
@@ -576,26 +607,29 @@ sequenceDiagram
     actor G as Gérant
     participant C as Écran Caisse
     participant E as AppState
-    participant P as Wave / Orange Money
+    participant P as Wave / Orange Money / Moov
     participant D as DepotAtelier (SQLite)
-    participant W as WhatsApp
+    participant W as WhatsApp / partage
 
     G->>C: Choisit le tarif (détail / gros)
     G->>C: Touche « + » sur les pièces
     C->>E: ajouterAuPanier(piece)
     E-->>C: Total (-25 % si gros dès 3 pièces)
     G->>C: Encaisser et choisit le mode
-    alt Wave ou Orange Money
-        C->>P: Ouvre le lien Wave ou compose le code USSD
-        P-->>G: Le client paie sur son téléphone
-        G->>C: Confirme la réception du paiement
+    alt Wave, Orange Money ou Moov Money
+        C->>P: Affiche le QR code Wave ou les étapes du paiement
+        P-->>G: SMS de confirmation sur le téléphone de l'atelier
+        G->>C: Colle le SMS ou tape la référence
+        C->>C: Compare le montant
+        C->>E: recuAvecReference(reference)
+        E-->>C: Référence libre ou déjà utilisée
     end
-    C->>E: enregistrerVente(mode, telephoneClient)
+    C->>E: enregistrerVente(mode, client, reference, especesRecues)
     E->>E: Décrémente le stock des pièces
     E->>D: enregistrerVente(v) et sauverStockPiece()
-    E-->>C: Ticket de caisse
-    opt Numéro du client saisi
-        C->>W: Envoie le ticket au client
+    E-->>C: Reçu numéroté (payé ou à vérifier)
+    opt Envoi au client
+        C->>W: Reçu en PDF ou en texte
     end
 ```
 
@@ -715,9 +749,9 @@ sequenceDiagram
     N-->>G: Rappel avant l'arrivée du groupe
     G->>AC: Coche le matériel préparé, encaisse le solde
     AC->>E: majReservation(r)
-    opt Facture au client
-        AC->>W: Facture détaillée (numéro, total, reste à payer)
-        W-->>C: Facture reçue
+    opt Facture ou reçu au client
+        AC->>W: PDF ou texte (numéro, total, référence, reste à payer)
+        W-->>C: Document reçu
     end
 ```
 
