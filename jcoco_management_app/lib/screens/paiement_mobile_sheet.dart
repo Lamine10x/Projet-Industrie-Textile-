@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/paiement_config.dart';
+import '../models/recu.dart';
+import '../services/app_state.dart';
 import '../services/paiement_mobile_service.dart';
 import '../services/whatsapp_service.dart';
 import '../widgets/jcoco_visuels.dart';
@@ -10,54 +12,169 @@ import '../widgets/jcoco_visuels.dart';
 const Color _waveBleu = Color(0xFF1DC3F0);
 const Color _orangeMoney = Color(0xFFFF7900);
 
-/// Affiche l'écran d'encaissement Wave ou Orange Money.
-/// Retourne `true` si le caissier confirme avoir reçu le paiement.
-Future<bool> showPaiementMobileSheet(
+/// Affiche l'écran d'encaissement Wave, Orange Money ou Moov Money.
+///
+/// Retourne la référence de la transaction, une chaîne vide si le paiement est
+/// validé « à vérifier », ou `null` s'il est annulé.
+Future<String?> showPaiementMobileSheet(
   BuildContext context, {
-  required String mode, // 'wave' ou 'orange'
+  required String mode, // 'wave', 'orange' ou 'moov'
   required int montant,
   String telClient = '',
-}) async {
-  final confirme = await showModalBottomSheet<bool>(
+  bool dejaVendu = false, // on complète la référence d'une vente déjà faite
+}) {
+  return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     isDismissible: false,
+    enableDrag: false,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (ctx) => _PaiementMobileSheet(mode: mode, montant: montant, telClient: telClient),
+    builder: (ctx) => _PaiementMobileSheet(mode: mode, montant: montant, telClient: telClient, dejaVendu: dejaVendu),
   );
-  return confirme ?? false;
 }
 
-class _PaiementMobileSheet extends StatelessWidget {
+class _PaiementMobileSheet extends StatefulWidget {
   final String mode;
   final int montant;
   final String telClient;
+  final bool dejaVendu;
 
-  const _PaiementMobileSheet({required this.mode, required this.montant, required this.telClient});
+  const _PaiementMobileSheet({required this.mode, required this.montant, required this.telClient, required this.dejaVendu});
 
+  @override
+  State<_PaiementMobileSheet> createState() => _PaiementMobileSheetState();
+}
+
+class _PaiementMobileSheetState extends State<_PaiementMobileSheet> {
+  final _reference = TextEditingController();
+  String? _erreur;
+  String? _info;
+
+  String get mode => widget.mode;
+  int get montant => widget.montant;
+  String get telClient => widget.telClient;
   bool get _estWave => mode == 'wave';
-  Color get _couleur => _estWave ? _waveBleu : _orangeMoney;
-  String get _titre => _estWave ? 'Paiement Wave' : 'Paiement Orange Money';
+  String get _nom => libellesModesPaiement[mode] ?? mode;
+  Color get _couleur => switch (mode) { 'wave' => _waveBleu, 'orange' => _orangeMoney, _ => AppColors.primary };
+  String get _titre => 'Paiement $_nom';
+  String get _compte => PaiementConfig.compte(mode);
+
+  @override
+  void dispose() {
+    _reference.dispose();
+    super.dispose();
+  }
+
+  Future<void> _collerSms() async {
+    final texte = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    if (!mounted) return;
+    final sms = PaiementMobileService.lireSms(texte);
+    setState(() {
+      _info = null;
+      _erreur = null;
+      if (texte.trim().isEmpty) {
+        _erreur = 'Rien à coller. Copiez d’abord le SMS de $_nom.';
+      } else if (sms.montants.isNotEmpty && !sms.montants.contains(montant)) {
+        _erreur = 'Ce SMS parle de ${montantFcfa(sms.montants.first)}, pas de ${montantFcfa(montant)}. Vérifiez le paiement.';
+      } else if (sms.reference == null) {
+        _erreur = 'Référence introuvable dans ce texte. Tapez-la à la main.';
+      } else {
+        _reference.text = sms.reference!;
+        _info = sms.montants.isEmpty ? 'Référence trouvée. Le montant n’est pas dans le SMS : vérifiez-le.' : 'Référence trouvée, montant conforme.';
+      }
+    });
+  }
+
+  void _valider() {
+    final ref = PaiementMobileService.nettoyerReference(_reference.text);
+    final deja = ref == null ? null : AppState.instance.recuAvecReference(ref);
+    if (ref == null || deja != null) {
+      setState(() {
+        _info = null;
+        _erreur = ref == null ? 'Recopiez la référence écrite dans le SMS de confirmation.' : 'Cette référence a déjà servi pour le reçu $deja.';
+      });
+      return;
+    }
+    Navigator.pop(context, ref);
+  }
+
+  Future<void> _validerSansReference() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Valider sans référence ?'),
+        content: const Text('Le reçu portera la mention « Paiement à vérifier ». Vous pourrez ajouter la référence plus tard, depuis le reçu.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Revenir')),
+          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Valider sans référence')),
+        ],
+      ),
+    );
+    if (ok == true && mounted) Navigator.pop(context, '');
+  }
+
+  Future<void> _modifierCompte() async {
+    final ctrl = TextEditingController(text: _compte);
+    String? erreur;
+    final valeur = await showDialog<String>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, maj) => AlertDialog(
+          title: Text('Compte $_nom de l’atelier', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary)),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: _estWave ? TextInputType.url : TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: _estWave ? 'Lien de paiement Wave Business' : 'Numéro $_nom',
+              helperText: _estWave ? 'Collez le lien entier, il contient « M_ »' : '10 chiffres',
+              errorText: erreur,
+              errorMaxLines: 2,
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
+            TextButton(
+              onPressed: () {
+                final v = PaiementConfig.nettoyer(mode, ctrl.text);
+                if (v == null) {
+                  maj(() => erreur = _estWave ? 'Lien sans identifiant « M_… »' : 'Entrez un numéro à 10 chiffres');
+                } else {
+                  Navigator.pop(d, v);
+                }
+              },
+              child: const Text('Enregistrer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (valeur == null) return;
+    AppState.instance.definirComptePaiement(mode, valeur);
+    if (mounted) setState(() {});
+  }
 
   void _snack(BuildContext context, String texte) {
     afficherNotification(context, texte, erreur: true);
   }
 
   Future<void> _envoyerParWhatsApp(BuildContext context) async {
-    final message = _estWave
-        ? PaiementMobileService.messageWave(montant)
-        : PaiementMobileService.messageOrangeMoney(montant);
+    final message = switch (mode) {
+      'wave' => PaiementMobileService.messageWave(montant),
+      'orange' => PaiementMobileService.messageOrangeMoney(montant),
+      _ => PaiementMobileService.messageMoov(montant),
+    };
     final ok = await WhatsAppService.ouvrirConversation(telClient, message: message);
     if (!ok && context.mounted) _snack(context, "Impossible d'ouvrir WhatsApp.");
   }
 
   @override
   Widget build(BuildContext context) {
-    final clientValide = WhatsAppService.estValide(telClient);
+    final clientValide = _compte.isNotEmpty && !widget.dejaVendu && WhatsAppService.estValide(telClient);
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -67,13 +184,13 @@ class _PaiementMobileSheet extends StatelessWidget {
                 CircleAvatar(
                   radius: 18,
                   backgroundColor: _couleur,
-                  child: Icon(_estWave ? Icons.waves : Icons.phone_iphone, color: Colors.white, size: 18),
+                  child: Icon(_estWave ? Icons.waves : mode == 'moov' ? Icons.wifi : Icons.phone_iphone, color: Colors.white, size: 18),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(_titre, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary)),
                 ),
-                IconButton(onPressed: () => Navigator.pop(context, false), icon: const Icon(Icons.close)),
+                IconButton(tooltip: 'Annuler le paiement', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
               ],
             ),
             const SizedBox(height: 8),
@@ -87,12 +204,22 @@ class _PaiementMobileSheet extends StatelessWidget {
                 children: [
                   const Text('MONTANT À ENCAISSER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant)),
                   const SizedBox(height: 4),
-                  Text('$montant FCFA', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                  Text(montantFcfa(montant), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.primary)),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-            if (_estWave) ..._contenuWave(context) else ..._contenuOrange(context),
+            if (!widget.dejaVendu) ...[
+              if (_compte.isEmpty)
+                _compteManquant()
+              else ...[
+                if (_estWave) ..._contenuWave(context) else if (mode == 'orange') ..._contenuOrange(context) else _contenuMoov(),
+                TextButton(
+                  onPressed: _modifierCompte,
+                  child: Text('Changer le compte $_nom', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                ),
+              ],
+            ],
             const SizedBox(height: 12),
             if (clientValide)
               OutlinedButton.icon(
@@ -106,12 +233,39 @@ class _PaiementMobileSheet extends StatelessWidget {
                 label: Text('Envoyer au client par WhatsApp', style: TextStyle(fontWeight: FontWeight.bold, color: _couleur)),
               ),
             const SizedBox(height: 16),
-            const Text(
-              'Vérifiez la réception du paiement (SMS ou application marchande) avant de valider.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
+            const Text('Preuve du paiement', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primary)),
+            const SizedBox(height: 4),
+            Text(
+              'Attendez le SMS de $_nom sur le téléphone de l’atelier, puis recopiez sa référence. Ne vous fiez pas à une capture montrée par le client.',
+              style: const TextStyle(fontSize: 12.5, color: AppColors.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
+            TextField(
+              controller: _reference,
+              textCapitalization: TextCapitalization.characters,
+              autocorrect: false,
+              onChanged: (_) {
+                if (_erreur != null || _info != null) setState(() => _erreur = _info = null);
+              },
+              decoration: InputDecoration(
+                labelText: 'Référence de la transaction',
+                errorText: _erreur,
+                errorMaxLines: 3,
+                helperText: _info,
+                helperMaxLines: 2,
+                helperStyle: const TextStyle(color: Color(0xFF047857), fontWeight: FontWeight.w700),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _collerSms,
+                icon: const Icon(Icons.content_paste, size: 18),
+                label: const Text('Coller le SMS de confirmation'),
+              ),
+            ),
+            const SizedBox(height: 6),
             SizedBox(
               height: 50,
               child: ElevatedButton.icon(
@@ -120,30 +274,44 @@ class _PaiementMobileSheet extends StatelessWidget {
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: _valider,
                 icon: const Icon(Icons.verified, size: 18),
                 label: const Text('PAIEMENT REÇU', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               ),
             ),
+            if (!widget.dejaVendu)
+              TextButton(
+                onPressed: _validerSansReference,
+                child: const Text('Je n’ai pas encore la référence', style: TextStyle(color: AppColors.onSurfaceVariant)),
+              ),
           ],
         ),
       ),
     );
   }
 
-  List<Widget> _contenuWave(BuildContext context) {
-    if (!PaiementConfig.waveConfigure) {
-      return [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: AppColors.errorContainer, borderRadius: BorderRadius.circular(12)),
-          child: const Text(
-            "Identifiant marchand Wave non configuré.\nRenseignez-le dans lib/core/constants/paiement_config.dart.",
-            style: TextStyle(fontSize: 12, color: AppColors.onErrorContainer),
-          ),
+  Widget _compteManquant() => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: AppColors.errorContainer, borderRadius: BorderRadius.circular(12)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Le compte $_nom de l’atelier n’est pas renseigné.', style: const TextStyle(fontSize: 13, color: AppColors.onErrorContainer)),
+            TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: AppColors.onErrorContainer),
+              onPressed: _modifierCompte,
+              child: const Text('Renseigner le compte', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ],
         ),
-      ];
-    }
+      );
+
+  Widget _contenuMoov() => Text(
+        'Le client envoie ${montantFcfa(montant)} depuis son menu Moov Money au ${PaiementConfig.moovNumero}.',
+        style: const TextStyle(fontSize: 13, color: AppColors.onSurface),
+      );
+
+  List<Widget> _contenuWave(BuildContext context) {
     final lien = PaiementMobileService.lienWave(montant).toString();
     return [
       const Text('Le client scanne ce QR code avec son application Wave :',
@@ -190,14 +358,14 @@ class _PaiementMobileSheet extends StatelessWidget {
       etape('1', 'Composer ${PaiementConfig.orangeMoneyUssd}'),
       etape('2', 'Choisir « Transfert d\'argent »'),
       etape('3', 'Numéro : ${PaiementConfig.orangeMoneyNumero}'),
-      etape('4', 'Montant : $montant FCFA, puis code secret'),
+      etape('4', 'Montant : ${montantFcfa(montant)}, puis code secret'),
       const SizedBox(height: 10),
       Row(
         children: [
           Expanded(
             child: OutlinedButton.icon(
               onPressed: () async {
-                await Clipboard.setData(const ClipboardData(text: PaiementConfig.orangeMoneyNumero));
+                await Clipboard.setData(ClipboardData(text: PaiementConfig.orangeMoneyNumero));
                 if (context.mounted) afficherNotification(context, 'Numéro Orange Money copié');
               },
               icon: const Icon(Icons.copy, size: 16, color: _orangeMoney),

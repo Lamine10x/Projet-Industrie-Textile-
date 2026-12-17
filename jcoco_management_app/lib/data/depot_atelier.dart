@@ -1,17 +1,8 @@
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
+import '../models/lot_atelier.dart';
 import '../models/reservation_atelier.dart';
 import 'base_locale.dart';
-
-/// Lot de production tel qu'enregistré.
-class LotEnregistre {
-  final String id;
-  final String motif;
-  final String artisan;
-  final int metres;
-  final int etape;
-  const LotEnregistre(this.id, this.motif, this.artisan, this.metres, this.etape);
-}
 
 /// Ligne d'une vente de caisse.
 class LigneVente {
@@ -31,8 +22,18 @@ class Vente {
   final String mode; // especes, wave, orange, moov
   final String regime; // detail, gros
   final String telephoneClient;
+  final String nomClient;
+
+  /// Numéro de reçu (null pour les ventes d'avant les reçus numérotés).
+  final String? numero;
+
+  /// Référence de la transaction mobile money, lue dans le SMS de confirmation.
+  String reference;
+
+  /// Espèces données par le client, pour la monnaie.
+  final int? especesRecues;
   final List<LigneVente> lignes;
-  const Vente({
+  Vente({
     required this.id,
     required this.date,
     required this.total,
@@ -40,7 +41,17 @@ class Vente {
     required this.regime,
     required this.telephoneClient,
     required this.lignes,
+    this.nomClient = '',
+    this.numero,
+    this.reference = '',
+    this.especesRecues,
   });
+
+  String get numeroRecu => numero ?? 'JC-${id.length > 9 ? id.substring(9) : id}';
+
+  /// Vente mobile money validée sans référence : l'argent reste à contrôler.
+  /// Les anciennes ventes, d'avant ce suivi, ne sont pas signalées.
+  bool get aVerifier => numero != null && mode != 'especes' && reference.isEmpty;
 
   int get nombrePieces => lignes.fold(0, (s, l) => s + l.quantite);
 }
@@ -107,22 +118,31 @@ class DepotAtelier {
   Future<void> supprimerMatiere(String id) => db.delete('matieres', where: 'id = ?', whereArgs: [id]);
 
   // ---------------------------------------------------------------- lots
-  Future<List<LotEnregistre>> chargerLots() async {
-    final r = await db.query('lots', orderBy: 'ordre ASC');
-    return [
-      for (final l in r)
-        LotEnregistre(l['id'] as String, l['motif'] as String, l['artisan'] as String, l['metres'] as int, l['etape'] as int),
-    ];
-  }
+  Future<List<LotAtelier>> chargerLots() async => (await db.query('lots', orderBy: 'ordre ASC')).map(LotAtelier.depuisLigne).toList();
 
   /// Remplace la liste des lots (l'ordre d'affichage est conservé).
-  Future<void> sauverLots(List<LotEnregistre> lots) => db.transaction((t) async {
+  Future<void> sauverLots(List<Map<String, Object?>> lignes) => db.transaction((t) async {
         await t.delete('lots');
-        for (var i = 0; i < lots.length; i++) {
-          final l = lots[i];
-          await t.insert('lots', {'id': l.id, 'motif': l.motif, 'artisan': l.artisan, 'metres': l.metres, 'etape': l.etape, 'ordre': i});
+        for (final l in lignes) {
+          await t.insert('lots', l);
         }
       });
+
+  // ---------------------------------------------------------------- cuves
+  Future<List<CuveTeinture>> chargerCuves() async => (await db.query('cuves', orderBy: 'rowid ASC')).map(CuveTeinture.depuisLigne).toList();
+
+  Future<void> sauverCuve(CuveTeinture c) async {
+    final n = await db.update('cuves', c.versLigne(), where: 'id = ?', whereArgs: [c.id]);
+    if (n == 0) await db.insert('cuves', c.versLigne());
+  }
+
+  Future<void> supprimerCuve(String id) => db.delete('cuves', where: 'id = ?', whereArgs: [id]);
+
+  // ---------------------------------------------------------------- mouvements de stock
+  Future<void> ajouterMouvement(MouvementStock m) => db.insert('mouvements', m.versLigne());
+
+  Future<List<MouvementStock>> chargerMouvements({int limite = 200}) async =>
+      (await db.query('mouvements', orderBy: 'date DESC, id DESC', limit: limite)).map(MouvementStock.depuisLigne).toList();
 
   // ---------------------------------------------------------------- réservations
   Future<List<ReservationAtelier>> chargerReservations() async {
@@ -141,6 +161,7 @@ class DepotAtelier {
         'telephone': r.telephone,
         'debut': r.debut.millisecondsSinceEpoch,
         'participants': r.participants,
+        'enfants': r.enfants,
         'formule': r.formule.id,
         'lieu': r.lieu,
         'notes': r.notes,
@@ -154,6 +175,8 @@ class DepotAtelier {
         'acompte': r.acompte,
         'encaisse': r.montantEncaisse,
         'mode_paiement': r.modePaiement,
+        'reference_paiement': r.referencePaiement,
+        'date_paiement': r.datePaiement?.millisecondsSinceEpoch,
       };
 
   static ReservationAtelier _versReservation(Map<String, Object?> m) {
@@ -162,12 +185,14 @@ class DepotAtelier {
         .where((s) => s.isNotEmpty)
         .map((s) => Rappel.values.firstWhere((r) => r.name == s, orElse: () => Rappel.veilleAuSoir))
         .toSet();
+    final enfants = m['enfants'] as int? ?? 0;
     return ReservationAtelier(
       id: m['id'] as String,
       client: m['client'] as String,
       telephone: m['telephone'] as String,
       debut: DateTime.fromMillisecondsSinceEpoch(m['debut'] as int),
-      participants: m['participants'] as int,
+      adultes: (m['participants'] as int) - enfants,
+      enfants: enfants,
       formule: CatalogueFormules.parId(m['formule'] as String),
       lieu: m['lieu'] as String,
       notes: m['notes'] as String,
@@ -183,6 +208,8 @@ class DepotAtelier {
       acompte: m['acompte'] as int,
       montantEncaisse: m['encaisse'] as int,
       modePaiement: m['mode_paiement'] as String?,
+      referencePaiement: m['reference_paiement'] as String? ?? '',
+      datePaiement: m['date_paiement'] == null ? null : DateTime.fromMillisecondsSinceEpoch(m['date_paiement'] as int),
     );
   }
 
@@ -195,6 +222,10 @@ class DepotAtelier {
           'mode': v.mode,
           'regime': v.regime,
           'telephone_client': v.telephoneClient,
+          'numero': v.numero,
+          'nom_client': v.nomClient,
+          'reference': v.reference,
+          'especes_recues': v.especesRecues,
         });
         for (final l in v.lignes) {
           await t.insert('lignes_vente', {
@@ -206,6 +237,8 @@ class DepotAtelier {
           });
         }
       });
+
+  Future<void> sauverReferenceVente(Vente v) => db.update('ventes', {'reference': v.reference}, where: 'id = ?', whereArgs: [v.id]);
 
   Future<List<Vente>> chargerVentes({DateTime? depuis}) async {
     final ventes = await db.query(
@@ -224,6 +257,10 @@ class DepotAtelier {
         mode: v['mode'] as String,
         regime: v['regime'] as String,
         telephoneClient: v['telephone_client'] as String,
+        numero: v['numero'] as String?,
+        nomClient: v['nom_client'] as String? ?? '',
+        reference: v['reference'] as String? ?? '',
+        especesRecues: v['especes_recues'] as int?,
         lignes: [
           for (final l in lignes)
             LigneVente(

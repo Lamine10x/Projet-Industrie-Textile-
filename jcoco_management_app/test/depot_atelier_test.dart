@@ -20,7 +20,8 @@ void main() {
       client: 'Famille Test',
       telephone: '07 00 00 00 00',
       debut: DateTime(2027, 3, 2, 9, 30),
-      participants: 5,
+      adultes: 2,
+      enfants: 3,
       formule: CatalogueFormules.peinture,
       statut: StatutReservation.confirmee,
       rappels: {Rappel.matinMeme},
@@ -36,6 +37,7 @@ void main() {
     expect(lu.client, 'Famille Test');
     expect(lu.debut, DateTime(2027, 3, 2, 9, 30));
     expect(lu.formule.id, 'peinture');
+    expect((lu.adultes, lu.enfants), (2, 3));
     expect(lu.statut, StatutReservation.confirmee);
     expect(lu.rappels, {Rappel.matinMeme});
     expect(lu.materielPrepare, {'Cuve indigo prête'});
@@ -75,7 +77,7 @@ void main() {
     avant.ajouterAuPanier(piece);
     avant.enregistrerVente(mode: 'especes');
     avant.enregistrerReception(avant.matieres.first, 10);
-    final lot = avant.lancerLot(motif: 'Motif test', artisan: 'Yao', metres: 4);
+    final lot = avant.lancerLot(piece: piece, artisan: 'Yao', pieces: 1);
     avant.reservations.first.materielPrepare.add('Tablier');
     avant.majReservation(avant.reservations.first);
     await Future<void>.delayed(const Duration(milliseconds: 200));

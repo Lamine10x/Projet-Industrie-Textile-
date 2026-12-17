@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../data/base_locale.dart';
+import 'agenda_service.dart';
 import 'app_state.dart';
 import 'photos_service.dart';
 import '../widgets/jcoco_visuels.dart' show AppImages;
@@ -21,7 +22,7 @@ class SauvegardeService {
   SauvegardeService._();
 
   static const format = 'jcoco-sauvegarde';
-  static const tables = ['meta', 'pieces', 'matieres', 'lots', 'reservations', 'ventes', 'lignes_vente'];
+  static const tables = ['meta', 'pieces', 'matieres', 'lots', 'cuves', 'mouvements', 'reservations', 'ventes', 'lignes_vente'];
   static const _cleDerniere = 'derniere_sauvegarde';
 
   // ------------------------------------------------------------------ cœur (testable)
@@ -79,6 +80,8 @@ class SauvegardeService {
 
     await db.transaction((txn) async {
       for (final nom in tables.reversed) {
+        // Fichier d'avant les cuves : on garde celles du téléphone.
+        if (nom == 'cuves' && t['cuves'] == null) continue;
         await txn.delete(nom);
       }
       for (final nom in tables) {
@@ -93,6 +96,7 @@ class SauvegardeService {
           await txn.insert(nom, ligne, conflictAlgorithm: ConflictAlgorithm.replace);
         }
       }
+      if ((j['schema'] as int? ?? 0) < 3) await BaseLocale.conserverAnciensPrix(txn);
       await txn.insert('meta', {'cle': 'initialise', 'valeur': '1'}, conflictAlgorithm: ConflictAlgorithm.replace);
     });
   }
@@ -153,6 +157,7 @@ class SauvegardeService {
     await restaurerJson(depot.db, contenu, dossierPhotos: await PhotosService.dossierPhotos());
     AppState.instance.panier.clear();
     await AppState.instance.brancherDepot(depot);
+    await AgendaService.instance.toutSynchroniser();
   }
 }
 

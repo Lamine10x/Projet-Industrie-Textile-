@@ -6,7 +6,7 @@ import 'visite_guidee.dart';
 /// Repères posés sur les éléments de l'interface que les tutoriels mettent en lumière.
 class Reperes {
   Reperes._();
-  static final onglets = List.generate(5, (i) => GlobalKey(debugLabel: 'onglet$i'));
+  static final onglets = List.generate(4, (i) => GlobalKey(debugLabel: 'onglet$i'));
   static final avatar = GlobalKey(debugLabel: 'avatar');
   static final aide = GlobalKey(debugLabel: 'aide');
 
@@ -38,11 +38,6 @@ class Reperes {
   static final recetteCaisse = GlobalKey(debugLabel: 'recetteCaisse');
   static final regimeTarif = GlobalKey(debugLabel: 'regimeTarif');
   static final articles = GlobalKey(debugLabel: 'articles');
-
-  // Vitrine
-  static final vitrineEntete = GlobalKey(debugLabel: 'vitrineEntete');
-  static final vitrineGalerie = GlobalKey(debugLabel: 'vitrineGalerie');
-  static final vitrineSite = GlobalKey(debugLabel: 'vitrineSite');
 }
 
 /// Pose un repère sur un élément (sans rien changer à son affichage).
@@ -56,7 +51,7 @@ class Tutoriel {
   final Color couleur;
   final List<EtapeVisite> Function() etapes;
 
-  /// Onglets (0 à 4) où ce tutoriel est proposé par le bouton « Aide ».
+  /// Onglets (0 à 3) où ce tutoriel est proposé par le bouton « Aide ».
   final Set<int> onglets;
   const Tutoriel({
     required this.id,
@@ -82,15 +77,15 @@ void Function() _onglet(int i, {int? sous}) => () {
 final List<Tutoriel> tousLesTutoriels = [
   Tutoriel(
     id: 'decouverte',
-    onglets: const {0, 1, 2, 3, 4},
+    onglets: const {0, 1, 2, 3},
     titre: 'Découvrir l’appli',
-    resume: 'Les 5 onglets et le menu profil',
+    resume: 'Les 4 onglets et le menu profil',
     icone: Icons.explore_outlined,
     couleur: const Color(0xFF031636),
     etapes: () => [
       const EtapeVisite(
         titre: 'Bienvenue dans J.COCO',
-        texte: 'Cette appli gère tout l’atelier, même sans Internet : stocks, production, ateliers clients, ventes et vitrine. Suivez le guide !',
+        texte: 'Cette appli gère tout l’atelier, même sans Internet : stocks, production, ateliers clients et ventes. Suivez le guide !',
         icone: Icons.waving_hand_outlined,
       ),
       EtapeVisite(cible: Reperes.onglets[0], preparer: _onglet(0), icone: Icons.dashboard_outlined, titre: 'Accueil',
@@ -101,12 +96,10 @@ final List<Tutoriel> tousLesTutoriels = [
           texte: 'Le suivi des lots de fabrication, et le calendrier des ateliers découverte avec les clients et touristes.'),
       EtapeVisite(cible: Reperes.onglets[3], icone: Icons.handshake_outlined, titre: 'Ventes',
           texte: 'La caisse : ajoutez des pièces au panier et encaissez en espèces, Wave ou Orange Money.'),
-      EtapeVisite(cible: Reperes.onglets[4], icone: Icons.storefront_outlined, titre: 'Vitrine',
-          texte: 'Les créations de l’atelier et les liens WhatsApp et site web à partager aux clients.'),
       EtapeVisite(cible: Reperes.aide, icone: Icons.help_outline, titre: 'Le bouton Aide',
           texte: 'Perdu sur un écran ? Touchez « ? » : l’appli vous propose les tutoriels qui expliquent cet écran.'),
       EtapeVisite(cible: Reperes.avatar, icone: Icons.person_outline, titre: 'Votre profil',
-          texte: 'Touchez vos initiales pour : tous les tutoriels, les statistiques, la sauvegarde, le code PIN et l’empreinte.'),
+          texte: 'Touchez vos initiales pour : tous les tutoriels, les statistiques, la sauvegarde, le site de l’atelier, le code PIN et l’empreinte.'),
     ],
   ),
   Tutoriel(
@@ -149,7 +142,7 @@ final List<Tutoriel> tousLesTutoriels = [
       EtapeVisite(cible: Reperes.live, icone: Icons.water_drop, titre: 'Atelier en cours',
           texte: 'Le nombre de lots au cirage, en cuve et au séchage, et les pièces prêtes à vendre.'),
       EtapeVisite(cible: Reperes.actionsRapides, icone: Icons.touch_app_outlined, titre: 'Actions rapides',
-          texte: 'Un nouveau lot, une vente ou la vitrine en un seul geste.'),
+          texte: 'Un nouveau lot ou une vente en un seul geste.'),
     ],
   ),
   Tutoriel(
@@ -180,8 +173,8 @@ final List<Tutoriel> tousLesTutoriels = [
           texte: 'La jauge compare le stock au seuil de sécurité. « Enregistrer réception » ajoute une livraison du fournisseur. Touchez la carte pour la modifier.'),
       EtapeVisite(cible: Reperes.nouvelleMatiere, icone: Icons.add, titre: 'Nouvelle matière',
           texte: 'Ajoutez une matière : catégorie, fournisseur, unité (yards, kg, flacons…), quantité et seuil.'),
-      EtapeVisite(cible: Reperes.reappro, icone: Icons.local_shipping_outlined, titre: 'Tout réapprovisionner',
-          texte: 'Après une grosse livraison, remet d’un coup toutes les matières au-dessus de leur seuil.'),
+      EtapeVisite(cible: Reperes.reappro, icone: Icons.local_shipping_outlined, titre: 'Réceptionner une livraison',
+          texte: 'Saisissez en une fois les quantités vraiment livrées, matière par matière. Plus bas, « Voir les mouvements de stock » montre chaque entrée et chaque sortie.'),
     ],
   ),
   Tutoriel(
@@ -202,7 +195,7 @@ final List<Tutoriel> tousLesTutoriels = [
       EtapeVisite(cible: Reperes.premiereMatiere, preparer: _onglet(1), icone: Icons.add_box_outlined, titre: 'Ou depuis Stocks',
           texte: 'Sur la carte de la matière, touchez « Enregistrer réception », puis la quantité livrée (en yards, kg ou flacons).'),
       EtapeVisite(cible: Reperes.reappro, icone: Icons.local_shipping_outlined, titre: 'Grosse livraison',
-          texte: '« Tout réapprovisionner » remet en une fois toutes les matières au-dessus de leur seuil.'),
+          texte: '« Réceptionner une livraison » permet de saisir plusieurs matières en une fois.'),
     ],
   ),
   Tutoriel(
@@ -218,9 +211,9 @@ final List<Tutoriel> tousLesTutoriels = [
       EtapeVisite(cible: Reperes.pipeline, icone: Icons.swap_calls, titre: 'Les 5 étapes',
           texte: 'Préparation, cirage, cuves, séchage, finition. Touchez une étape pour voir ses lots.'),
       EtapeVisite(cible: Reperes.lotsEtape, icone: Icons.check_circle_outline, titre: 'Faire avancer un lot',
-          texte: 'Le bouton de chaque lot le passe à l’étape suivante. Après la finition, les pièces rejoignent la boutique.'),
+          texte: 'Le bouton de chaque lot le passe à l’étape suivante. En finition, « Contrôler » ouvre le contrôle qualité : les pièces conformes entrent en stock, les autres sont reprises en cuve ou mises au rebut.'),
       EtapeVisite(cible: Reperes.actionsRapides, preparer: _onglet(0), icone: Icons.playlist_add, titre: 'Lancer un lot',
-          texte: '« + Nouveau lot » : choisissez le motif, l’artisan et le métrage. Le lot démarre à l’étape 1.'),
+          texte: '« + Nouveau lot » : choisissez la pièce et sa taille, le nombre, les matières utilisées et l’artisan. Les matières sont retirées du stock.'),
     ],
   ),
   Tutoriel(
@@ -232,9 +225,9 @@ final List<Tutoriel> tousLesTutoriels = [
     couleur: const Color(0xFF031636),
     etapes: () => [
       EtapeVisite(cible: Reperes.cuves, preparer: _onglet(2, sous: 0), icone: Icons.waves, titre: 'L’état des cuves',
-          texte: 'En bas de « Production », chaque cuve montre son niveau de bain et sa température.'),
-      const EtapeVisite(icone: Icons.palette_outlined, titre: 'Lire les couleurs',
-          texte: 'Barre verte : la cuve est prête pour l’immersion. Barre orange : le bain est bas, il faut le recompléter avant de teindre.'),
+          texte: 'En bas de « Production », chaque cuve montre son état, son niveau de bain et les lots qui y trempent.'),
+      const EtapeVisite(icone: Icons.edit_outlined, titre: 'Faire un relevé',
+          texte: 'Touchez une cuve pour noter son état, son niveau et sa température. La date du relevé s’affiche sur la carte.'),
     ],
   ),
   Tutoriel(
@@ -248,7 +241,7 @@ final List<Tutoriel> tousLesTutoriels = [
       EtapeVisite(cible: Reperes.calendrier, preparer: _onglet(2, sous: 1), icone: Icons.calendar_month, titre: 'Le calendrier',
           texte: 'Les jours avec des points ont des ateliers réservés. Touchez un jour pour voir ses réservations.'),
       EtapeVisite(cible: Reperes.nouvelAtelier, icone: Icons.add, titre: 'Nouvel atelier',
-          texte: 'Enregistrez un client ou un groupe de touristes : date, heure, nombre de personnes, formule et source (WhatsApp, site…).'),
+          texte: 'Enregistrez un client ou un groupe de touristes : date, heure, nombre d’adultes et d’enfants, formule et source (WhatsApp, site…).'),
       const EtapeVisite(icone: Icons.receipt_long_outlined, titre: 'La fiche de réservation',
           texte: 'Touchez une réservation pour : préparer le matériel, programmer les rappels, envoyer un message WhatsApp au client et établir la facture (acompte, remise, encaissement).'),
     ],
@@ -284,23 +277,7 @@ final List<Tutoriel> tousLesTutoriels = [
       EtapeVisite(cible: Reperes.articles, icone: Icons.add_shopping_cart, titre: 'Ajouter au panier',
           texte: 'Le bouton « + » de chaque pièce l’ajoute au panier. Touchez la photo pour l’agrandir et la montrer au client.'),
       const EtapeVisite(icone: Icons.qr_code_2, titre: 'Encaisser',
-          texte: 'Le panier apparaît en bas : « Encaisser », puis espèces, Wave ou Orange Money. Le stock baisse tout seul et le ticket peut être envoyé au client sur WhatsApp.'),
-    ],
-  ),
-  Tutoriel(
-    id: 'vitrine',
-    onglets: const {4},
-    titre: 'Vitrine',
-    resume: 'Montrer les créations aux clients',
-    icone: Icons.storefront_outlined,
-    couleur: const Color(0xFFC8622A),
-    etapes: () => [
-      EtapeVisite(cible: Reperes.vitrineEntete, preparer: _onglet(4), icone: Icons.chat_outlined, titre: 'Contact de l’atelier',
-          texte: 'Le bouton WhatsApp ouvre une conversation avec l’atelier ; le compte Instagram est indiqué à côté.'),
-      EtapeVisite(cible: Reperes.vitrineGalerie, icone: Icons.photo_library_outlined, titre: 'Nos créations',
-          texte: 'La galerie à montrer aux clients en boutique.'),
-      EtapeVisite(cible: Reperes.vitrineSite, icone: Icons.public, titre: 'Site web',
-          texte: 'Le site vitrine présente les créations et reçoit les demandes d’ateliers et de partenariats.'),
+          texte: 'Le panier apparaît en bas : « Encaisser », puis espèces, Wave ou Orange Money. Pour un paiement mobile, collez le SMS de confirmation reçu par l’atelier. Le reçu se partage en PDF ou sur WhatsApp.'),
     ],
   ),
   Tutoriel(
@@ -355,7 +332,7 @@ final List<Tutoriel> tousLesTutoriels = [
   ),
   Tutoriel(
     id: 'depannage',
-    onglets: const {0, 1, 2, 3, 4},
+    onglets: const {0, 1, 2, 3},
     titre: 'En cas de problème',
     resume: 'Les solutions aux soucis courants',
     icone: Icons.support_outlined,

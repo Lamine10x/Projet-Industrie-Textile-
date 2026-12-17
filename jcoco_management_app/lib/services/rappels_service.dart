@@ -64,7 +64,7 @@ class RappelsService {
         await _plugin.zonedSchedule(
           r.idNotification(rappel),
           '🎨 $titre — ${r.client}',
-          '${r.formule.nom} · ${r.participants} pers. · Préparation ${(r.avancementPreparation * 100).round()} %',
+          '${r.formule.nom} · ${r.participantsTexte} · Préparation ${(r.avancementPreparation * 100).round()} %',
           tz.TZDateTime.from(quand, tz.local),
           const NotificationDetails(android: _canal, iOS: DarwinNotificationDetails()),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -82,6 +82,30 @@ class RappelsService {
     if (!_pret) return;
     for (final rappel in Rappel.values) {
       await _plugin.cancel(r.idNotification(rappel));
+    }
+  }
+
+  static const _canalStocks = AndroidNotificationDetails(
+    'stocks',
+    'Alertes de stock',
+    channelDescription: 'Prévient quand une matière ou une pièce passe sous son seuil',
+    importance: Importance.high,
+    priority: Priority.high,
+    color: Color(0xFFA23E18),
+  );
+
+  /// Prévient qu'un article vient de passer sous son seuil.
+  static Future<void> alerterStock(String articleId, String titre, String detail) async {
+    if (!_pret) return;
+    try {
+      await _plugin.show(
+        0x40000000 + (articleId.hashCode & 0x0FFFFFFF),
+        titre,
+        detail,
+        const NotificationDetails(android: _canalStocks, iOS: DarwinNotificationDetails()),
+      );
+    } catch (e) {
+      debugPrint('Alerte de stock non affichée : $e');
     }
   }
 
