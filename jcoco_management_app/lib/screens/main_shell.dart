@@ -8,6 +8,8 @@ import '../services/site_service.dart';
 import '../core/utils/initiales.dart';
 import 'auth_screen.dart';
 import 'paiement_mobile_sheet.dart';
+import 'recu_sheet.dart';
+import '../models/recu.dart';
 import '../widgets/jcoco_visuels.dart';
 import '../services/rappels_service.dart';
 import 'ateliers_clients.dart';
@@ -72,43 +74,6 @@ class _MainShellState extends State<MainShell> {
     if (!ok && mounted) {
       afficherNotification(context, "Impossible d'ouvrir WhatsApp sur ce téléphone.", erreur: true);
     }
-  }
-
-  /// Demande le numéro WhatsApp du client (retourne null si annulé).
-  Future<String?> _demanderNumeroClient() {
-    final ctrl = TextEditingController();
-    String? erreur;
-    return showDialog<String>(
-      context: context,
-      builder: (dCtx) => StatefulBuilder(
-        builder: (dCtx2, setDialogState) => AlertDialog(
-          title: const Text(
-            'Numéro WhatsApp du client',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
-          ),
-          content: TextField(
-            controller: ctrl,
-            autofocus: true,
-            keyboardType: TextInputType.phone,
-            decoration: InputDecoration(hintText: '07 88 44 22 10', prefixIcon: const Icon(Icons.phone_android), errorText: erreur),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Annuler')),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.secondary, foregroundColor: Colors.white),
-              onPressed: () {
-                if (!WhatsAppService.estValide(ctrl.text)) {
-                  setDialogState(() => erreur = 'Numéro invalide');
-                  return;
-                }
-                Navigator.pop(dCtx, ctrl.text.trim());
-              },
-              child: const Text('Envoyer'),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   @override
@@ -2223,6 +2188,15 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
 
+        if (_state.ventes.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => ouvrirListeRecus(context),
+              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              label: Text(_state.ventesAVerifier.isEmpty ? 'Revoir les reçus' : 'Revoir les reçus · ${_state.ventesAVerifier.length} paiement${_state.ventesAVerifier.length > 1 ? 's' : ''} à vérifier'),
+            ),
+          ),
         const SizedBox(height: 16),
 
         // Sélecteur de Tarification Hybride (Détail vs Grossistes -25%)
@@ -2455,9 +2429,15 @@ class _MainShellState extends State<MainShell> {
       builder: (ctx) {
         String modePaiement = 'especes';
         final telClientCtrl = TextEditingController();
+        final nomClientCtrl = TextEditingController();
+        final especesCtrl = TextEditingController();
+        bool enCours = false;
         return StatefulBuilder(
           builder: (ctx2, setModalState) {
-            return Padding(
+            final especes = int.tryParse(especesCtrl.text.replaceAll(RegExp(r'\D'), ''));
+            final monnaie = especes == null ? null : especes - _state.totalCaisse;
+            final remise = _state.sousTotalCaisse - _state.totalCaisse;
+            return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.of(ctx2).viewInsets.bottom),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -2497,6 +2477,17 @@ class _MainShellState extends State<MainShell> {
                     ),
                   ),
                   const Divider(),
+                  if (remise > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Remise gros', style: TextStyle(fontSize: 12.5)),
+                          Text('- ${montantFcfa(remise)}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -2528,6 +2519,31 @@ class _MainShellState extends State<MainShell> {
                       Expanded(child: _buildModePaiementBtn('moov', 'Moov Money', Icons.wifi, AppColors.primary, modePaiement, (m) => setModalState(() => modePaiement = m))),
                     ],
                   ),
+                  if (modePaiement == 'especes') ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: especesCtrl,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setModalState(() {}),
+                      decoration: InputDecoration(
+                        labelText: 'Montant donné par le client (optionnel)',
+                        suffixText: 'FCFA',
+                        errorText: monnaie != null && monnaie < 0 ? 'Il manque ${montantFcfa(-monnaie)}' : null,
+                        helperText: monnaie != null && monnaie >= 0 ? 'Monnaie à rendre : ${montantFcfa(monnaie)}' : null,
+                        helperStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF047857)),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nomClientCtrl,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: 'Nom du client (optionnel)',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   const Text(
                     'WHATSAPP DU CLIENT (OPTIONNEL)',
@@ -2557,17 +2573,28 @@ class _MainShellState extends State<MainShell> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       onPressed: () async {
-                        final panierSnapshot = List.from(_state.panier);
-                        final totalSnapshot = _state.totalCaisse;
+                        if (enCours || (modePaiement == 'especes' && monnaie != null && monnaie < 0)) return;
+                        enCours = true;
                         final telClient = telClientCtrl.text.trim();
-                        if (modePaiement == 'wave' || modePaiement == 'orange') {
-                          final recu = await showPaiementMobileSheet(context, mode: modePaiement, montant: totalSnapshot, telClient: telClient);
-                          if (!recu) return; // paiement annulé : on reste sur le règlement
+                        var reference = '';
+                        if (modePaiement != 'especes') {
+                          final ref = await showPaiementMobileSheet(ctx2, mode: modePaiement, montant: _state.totalCaisse, telClient: telClient);
+                          if (ref == null) {
+                            enCours = false;
+                            return; // paiement annulé : on reste sur le règlement
+                          }
+                          reference = ref;
                         }
                         if (ctx.mounted) Navigator.pop(ctx);
-                        _state.enregistrerVente(mode: modePaiement, telephoneClient: telClient);
+                        final vente = _state.enregistrerVente(
+                          mode: modePaiement,
+                          telephoneClient: telClient,
+                          nomClient: nomClientCtrl.text.trim(),
+                          reference: reference,
+                          especesRecues: modePaiement == 'especes' ? especes : null,
+                        );
                         _state.viderPanier();
-                        _showTicketCaisse(panierSnapshot, totalSnapshot, modePaiement, telClient: telClient);
+                        if (mounted) ouvrirRecuVente(context, vente);
                       },
                       icon: const Icon(Icons.check_circle, size: 18),
                       label: const Text('VALIDER ET ÉMETTRE LE REÇU', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
@@ -3021,273 +3048,6 @@ class _MainShellState extends State<MainShell> {
           ),
         ],
       ),
-    );
-  }
-
-  // ==========================================
-  // TICKET DE CAISSE NUMÉRIQUE
-  // ==========================================
-  void _showTicketCaisse(List<dynamic> panier, int total, String modePaiement, {String telClient = ''}) {
-    final now = DateTime.now();
-    final dateStr = '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
-    final heureStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-    const libellesModes = {'especes': 'Espèces (Cash)', 'wave': 'Wave', 'orange': 'Orange Money', 'moov': 'Moov Money'};
-    final modeLabel = libellesModes[modePaiement] ?? modePaiement;
-    final numRecu = 'JC-${now.millisecondsSinceEpoch.toString().substring(7)}';
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) {
-        return DraggableScrollableSheet(
-          initialChildSize: 0.85,
-          minChildSize: 0.5,
-          maxChildSize: 0.95,
-          expand: false,
-          builder: (ctx2, scrollCtrl) {
-            return SingleChildScrollView(
-              controller: scrollCtrl,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 8, 0, 32),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Reçu de Vente',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary),
-                          ),
-                          IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFFBF4),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.grey.shade200),
-                          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 4))],
-                        ),
-                        child: Column(
-                          children: [
-                            // En-tête ticket (fond primary)
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(20),
-                              decoration: const BoxDecoration(
-                                color: AppColors.primary,
-                                borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-                              ),
-                              child: Column(
-                                children: [
-                                  const Text(
-                                    '★ J.COCO ATELIER BATIK ★',
-                                    style: TextStyle(color: AppColors.secondaryFixed, fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 1.0),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  const Text("Grand-Bassam, Côte d'Ivoire", style: TextStyle(color: Colors.white70, fontSize: 12)),
-                                  const Text('Tél : +225 01 60 84 53 04', style: TextStyle(color: Colors.white60, fontSize: 11)),
-                                  const SizedBox(height: 10),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        'N° $numRecu',
-                                        style: const TextStyle(color: AppColors.primaryFixedDim, fontSize: 11, fontWeight: FontWeight.bold),
-                                      ),
-                                      Text('$dateStr  $heureStr', style: const TextStyle(color: AppColors.primaryFixedDim, fontSize: 11)),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Découpe zigzag simulée
-                            Row(
-                              children: List.generate(20, (i) => Expanded(child: Container(height: 6, color: i.isEven ? const Color(0xFFFFFBF4) : AppColors.primary))),
-                            ),
-                            // Corps du ticket
-                            Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'ARTICLES',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  const Divider(height: 1),
-                                  const SizedBox(height: 8),
-                                  ...panier.map(
-                                    (ligne) => Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 4),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            flex: 3,
-                                            child: Text(
-                                              ligne.piece.nom,
-                                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                          Expanded(
-                                            flex: 1,
-                                            child: Text(
-                                              '× ${ligne.quantite}',
-                                              textAlign: TextAlign.center,
-                                              style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
-                                            ),
-                                          ),
-                                          Expanded(
-                                            flex: 2,
-                                            child: Text(
-                                              '${ligne.total} F',
-                                              textAlign: TextAlign.right,
-                                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  const Divider(height: 1, color: Colors.black26),
-                                  const SizedBox(height: 10),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      const Text(
-                                        'TOTAL PAYÉ',
-                                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary),
-                                      ),
-                                      Text(
-                                        '$total FCFA',
-                                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.secondary),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      const Text('Mode de paiement', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
-                                      Text(
-                                        modeLabel,
-                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
-                                      ),
-                                    ],
-                                  ),
-                                  if (telClient.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        const Text('Client (WhatsApp)', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
-                                        Text(
-                                          telClient,
-                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                  const SizedBox(height: 16),
-                                  const Center(
-                                    child: Text('- - - - - - - - - - - - - - -', style: TextStyle(color: Colors.grey, letterSpacing: 2, fontSize: 11)),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  const Center(
-                                    child: Text(
-                                      'Merci pour votre confiance !\nArtisanat authentique de Grand-Bassam',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant, height: 1.5),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  const Center(
-                                    child: Text(
-                                      'www.jcoco-batik.ci',
-                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.secondary,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                              ),
-                              onPressed: () async {
-                                final numero = telClient.isNotEmpty ? telClient : await _demanderNumeroClient();
-                                if (numero == null || !mounted) return;
-                                final lignes = panier.map((l) => '• ${l.piece.nom} × ${l.quantite} : ${l.total} FCFA').join('\n');
-                                final message =
-                                    '★ J.COCO ATELIER BATIK ★\n'
-                                    'Reçu N° $numRecu du $dateStr à $heureStr\n\n'
-                                    '$lignes\n\n'
-                                    'TOTAL PAYÉ : $total FCFA\n'
-                                    'Paiement : $modeLabel\n\n'
-                                    'Merci pour votre confiance !\n'
-                                    'Artisanat authentique de Grand-Bassam';
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                await _ouvrirWhatsApp(numero, message: message);
-                              },
-                              icon: const Icon(Icons.share, size: 16),
-                              label: const Text('WhatsApp', style: TextStyle(fontWeight: FontWeight.bold)),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: AppColors.primary, width: 1.5),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                              ),
-                              onPressed: () => Navigator.pop(ctx),
-                              icon: const Icon(Icons.add_shopping_cart, size: 16, color: AppColors.primary),
-                              label: const Text(
-                                'Nouvelle Vente',
-                                style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
     );
   }
 }

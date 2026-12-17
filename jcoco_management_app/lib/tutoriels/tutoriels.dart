@@ -277,7 +277,7 @@ final List<Tutoriel> tousLesTutoriels = [
       EtapeVisite(cible: Reperes.articles, icone: Icons.add_shopping_cart, titre: 'Ajouter au panier',
           texte: 'Le bouton « + » de chaque pièce l’ajoute au panier. Touchez la photo pour l’agrandir et la montrer au client.'),
       const EtapeVisite(icone: Icons.qr_code_2, titre: 'Encaisser',
-          texte: 'Le panier apparaît en bas : « Encaisser », puis espèces, Wave ou Orange Money. Le stock baisse tout seul et le ticket peut être envoyé au client sur WhatsApp.'),
+          texte: 'Le panier apparaît en bas : « Encaisser », puis espèces, Wave ou Orange Money. Pour un paiement mobile, collez le SMS de confirmation reçu par l’atelier. Le reçu se partage en PDF ou sur WhatsApp.'),
     ],
   ),
   Tutoriel(

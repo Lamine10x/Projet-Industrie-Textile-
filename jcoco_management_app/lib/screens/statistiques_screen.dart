@@ -3,7 +3,9 @@ import 'package:intl/intl.dart';
 
 import '../core/constants/app_colors.dart';
 import '../data/depot_atelier.dart';
+import '../models/recu.dart';
 import '../services/app_state.dart';
+import 'recu_sheet.dart';
 
 /// Couleurs des graphiques (validées : contraste ≥ 3:1 sur blanc, distinguables
 /// pour les daltoniens). Indigo = détail / série unique, ocre = gros.
@@ -121,8 +123,6 @@ class _StatistiquesScreenState extends State<StatistiquesScreen> {
   Periode _periode = Periode.mois;
   bool _tableau = false;
 
-  static const _modes = {'especes': 'Espèces', 'wave': 'Wave', 'orange': 'Orange Money', 'moov': 'Moov Money'};
-
   @override
   Widget build(BuildContext context) {
     final s = AppState.instance;
@@ -197,7 +197,7 @@ class _StatistiquesScreenState extends State<StatistiquesScreen> {
             const SizedBox(height: 12),
             _carte(
               titre: 'Modes de paiement',
-              child: _barresHorizontales(st.parMode.entries.map((e) => (_modes[e.key] ?? e.key, e.value, '${_fcfa(e.value)} F')).toList()),
+              child: _barresHorizontales(st.parMode.entries.map((e) => (libellesModesPaiement[e.key] ?? e.key, e.value, '${_fcfa(e.value)} F')).toList()),
             ),
             const SizedBox(height: 12),
             _carte(
@@ -207,7 +207,7 @@ class _StatistiquesScreenState extends State<StatistiquesScreen> {
             const SizedBox(height: 12),
             _carte(
               titre: 'Historique des ventes (${st.ventes.length})',
-              child: Column(children: st.ventes.take(60).map(_ligneVente).toList()),
+              child: Column(children: [for (final v in st.ventes.take(60)) LigneRecuVente(vente: v, surRetour: () => setState(() {}))]),
             ),
           ],
         ],
@@ -336,36 +336,6 @@ class _StatistiquesScreenState extends State<StatistiquesScreen> {
                 ),
               ))
           .toList(),
-    );
-  }
-
-  Widget _ligneVente(Vente v) {
-    final mode = _modes[v.mode] ?? v.mode;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: _grille))),
-      child: Row(
-        children: [
-          Container(
-            width: 4,
-            height: 32,
-            decoration: BoxDecoration(color: v.regime == 'gros' ? _ocre : _indigo, borderRadius: BorderRadius.circular(2)),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(v.lignes.map((l) => '${l.quantite}× ${l.libelle}').join(', '),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
-                Text('${DateFormat('d MMM · HH:mm', 'fr_FR').format(v.date)} · $mode · ${v.regime == 'gros' ? 'Gros' : 'Détail'}',
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.onSurfaceVariant)),
-              ],
-            ),
-          ),
-          Text('${_fcfa(v.total)} F', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.primary)),
-        ],
-      ),
     );
   }
 }

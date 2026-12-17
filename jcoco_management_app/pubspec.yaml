@@ -55,6 +55,7 @@ dependencies:
   file_picker: ^13.4.1
   path_provider: ^2.1.6
   device_calendar_plus: ^0.12.0
+  pdf: ^3.12.0
 
 dev_dependencies:
   flutter_test:
@@ -123,3 +124,7 @@ flutter_launcher_icons:
   image_path: "assets/icone/icone_jcoco.png"
   adaptive_icon_background: "#FFF4EA"
   adaptive_icon_foreground: "assets/icone/icone_jcoco_premier_plan.png"
+
+# image 4.11 demande une version d’archive que le module pdf n’accepte pas encore.
+dependency_overrides:
+  image: ">=4.5.0 <4.11.0"

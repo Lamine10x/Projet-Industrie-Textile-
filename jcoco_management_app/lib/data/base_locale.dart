@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// Base SQLite locale de l'atelier (hors ligne, sur le téléphone).
 ///
-/// Schéma (version 5) :
+/// Schéma (version 6) :
 /// - meta          : réglages et compteurs (clé / valeur)
 /// - pieces        : catalogue des pièces finies (nom, prix, stock, photo, seuil)
 /// - matieres      : matières premières (coton, cire, pigments…) et leur stock
@@ -17,7 +17,7 @@ class BaseLocale {
   BaseLocale._();
 
   static const String nomFichier = 'jcoco_atelier.db';
-  static const int version = 5;
+  static const int version = 6;
 
   static Future<Database> ouvrir({DatabaseFactory? fabrique, String? chemin}) async {
     final f = fabrique ?? databaseFactory;
@@ -33,6 +33,7 @@ class BaseLocale {
           if (ancienne < 3) await migrerVersV3(db);
           if (ancienne < 4) await migrerVersV4(db);
           if (ancienne < 5) await migrerVersV5(db);
+          if (ancienne < 6) await migrerVersV6(db);
         },
       ),
     );
@@ -42,6 +43,9 @@ class BaseLocale {
     'longueur TEXT', 'cuve TEXT', 'piece_id TEXT', 'pieces INTEGER', 'pieces_lancees INTEGER', //
     'lance INTEGER', 'termine INTEGER', 'consommations TEXT', 'controles TEXT', 'passages TEXT',
   ];
+
+  static const colonnesVentesV6 = ['numero TEXT', 'nom_client TEXT', 'reference TEXT', 'especes_recues INTEGER'];
+  static const colonnesReservationsV6 = ['reference_paiement TEXT', 'date_paiement INTEGER'];
 
   static const _tableMouvements = '''
       CREATE TABLE mouvements (
@@ -103,7 +107,8 @@ class BaseLocale {
         remise INTEGER NOT NULL,
         acompte INTEGER NOT NULL,
         encaisse INTEGER NOT NULL,
-        mode_paiement TEXT
+        mode_paiement TEXT,
+        ${colonnesReservationsV6.join(', ')}
       )''');
     b.execute('CREATE INDEX idx_reservations_debut ON reservations(debut)');
     b.execute('''
@@ -113,7 +118,8 @@ class BaseLocale {
         total INTEGER NOT NULL,
         mode TEXT NOT NULL,
         regime TEXT NOT NULL,
-        telephone_client TEXT NOT NULL
+        telephone_client TEXT NOT NULL,
+        ${colonnesVentesV6.join(', ')}
       )''');
     b.execute('CREATE INDEX idx_ventes_date ON ventes(date)');
     b.execute('''
@@ -184,6 +190,18 @@ class BaseLocale {
     await db.execute('ALTER TABLE lots ADD COLUMN prevu INTEGER');
     await db.execute(_tableCuves);
     await _cuvesDeDepart(db);
+  }
+
+  /// Version 5 → 6 : reçus numérotés et référence des paiements Wave / Orange Money / Moov.
+  static Future<void> migrerVersV6(Database db) async {
+    final b = db.batch();
+    for (final c in colonnesVentesV6) {
+      b.execute('ALTER TABLE ventes ADD COLUMN $c');
+    }
+    for (final c in colonnesReservationsV6) {
+      b.execute('ALTER TABLE reservations ADD COLUMN $c');
+    }
+    await b.commit(noResult: true);
   }
 
   /// Les ateliers terminés ou déjà encaissés gardent le prix de leur formule d'avant

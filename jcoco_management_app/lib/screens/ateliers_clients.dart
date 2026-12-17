@@ -9,6 +9,9 @@ import '../services/rappels_service.dart';
 import '../tutoriels/tutoriels.dart';
 import '../services/whatsapp_service.dart';
 import '../widgets/jcoco_visuels.dart';
+import '../models/recu.dart';
+import 'paiement_mobile_sheet.dart';
+import 'recu_sheet.dart';
 
 String _fcfa(int v) => '${NumberFormat.decimalPattern('fr_FR').format(v)} F';
 String _jourLong(DateTime d) => toBeginningOfSentenceCase(DateFormat('EEEE d MMMM', 'fr_FR').format(d));
@@ -1218,7 +1221,7 @@ class _FicheReservationState extends State<_FicheReservation> {
                 Icon(r.estSolde ? Icons.verified : Icons.hourglass_bottom, color: r.estSolde ? AppColors.emeraldSuccess : AppColors.secondary),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(r.estSolde ? 'Facture soldée' : 'Reste à payer',
+                  child: Text(!r.estSolde ? 'Reste à payer' : r.paiementAVerifier ? 'Paiement à vérifier' : 'Facture soldée',
                       style: TextStyle(fontWeight: FontWeight.w800, color: r.estSolde ? AppColors.emeraldSuccess : AppColors.secondary)),
                 ),
                 Text(_fcfa(r.resteAPayer), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: r.estSolde ? AppColors.emeraldSuccess : AppColors.secondary)),
@@ -1251,9 +1254,9 @@ class _FicheReservationState extends State<_FicheReservation> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  onPressed: _envoyerFacture,
-                  icon: const Icon(Icons.send, size: 18),
-                  label: const Text('Envoyer facture', style: TextStyle(fontWeight: FontWeight.w800)),
+                  onPressed: () => ouvrirRecuAtelier(context, r),
+                  icon: const Icon(Icons.receipt_long, size: 18),
+                  label: Text(r.estSolde ? 'Voir le reçu' : 'Voir la facture', style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ),
             ],
@@ -1328,39 +1331,20 @@ class _FicheReservationState extends State<_FicheReservation> {
         ),
       ),
     );
-    if (mode == null) return;
+    if (mode == null || !mounted) return;
+    final montant = r.resteAPayer;
+    if (mode != 'Espèces') {
+      final code = libellesModesPaiement.entries.firstWhere((e) => e.value == mode).key;
+      final ref = await showPaiementMobileSheet(context, mode: code, montant: montant, telClient: r.telephone);
+      if (ref == null) return;
+      if (ref.isNotEmpty) r.referencePaiement = [if (r.referencePaiement.isNotEmpty) r.referencePaiement, ref].join(' / ');
+    }
     r
-      ..montantEncaisse += r.resteAPayer
-      ..modePaiement = mode;
+      ..montantEncaisse += montant
+      ..modePaiement = mode
+      ..datePaiement = DateTime.now();
     _maj();
-    if (mounted) afficherNotification(context, 'Paiement reçu · facture ${r.numeroFacture} soldée');
-  }
-
-  Future<void> _envoyerFacture() async {
-    final lignes = StringBuffer()
-      ..writeln('★ J.COCO ATELIER BATIK ★')
-      ..writeln('Facture ${r.numeroFacture}')
-      ..writeln('Client : ${r.client}')
-      ..writeln('Atelier : ${r.formule.nom}')
-      ..writeln('Date : ${_jourLong(r.debut)} à ${_heure(r.debut)}')
-      ..writeln();
-    for (final l in r.lignesAtelier) {
-      lignes.writeln('${l.quantite} ${l.libelle} × ${_fcfa(l.prix)} = ${_fcfa(l.quantite * l.prix)}');
-    }
-    for (final sup in r.supplements) {
-      lignes.writeln('${sup.libelle} : ${_fcfa(sup.montant)}');
-    }
-    if (r.montantRemise > 0) lignes.writeln('Remise ${r.remisePourcent} % : - ${_fcfa(r.montantRemise)}');
-    lignes
-      ..writeln()
-      ..writeln('TOTAL : ${_fcfa(r.total)}');
-    if (r.dejaPaye > 0) lignes.writeln('Déjà payé : ${_fcfa(r.dejaPaye)}');
-    lignes
-      ..writeln(r.estSolde ? 'Statut : SOLDÉE ✅' : 'Reste à payer : ${_fcfa(r.resteAPayer)}')
-      ..writeln()
-      ..writeln('Merci pour votre confiance ! L’art du batik, l’âme de nos cultures.');
-    final ok = await WhatsAppService.ouvrirConversation(r.telephone, message: lignes.toString());
-    if (!ok && mounted) afficherNotification(context, 'Numéro WhatsApp du client invalide', erreur: true);
+    if (mounted) ouvrirRecuAtelier(context, r);
   }
 
   // ---- Changement de statut

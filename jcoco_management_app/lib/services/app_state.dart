@@ -6,6 +6,7 @@ import '../models/lot_atelier.dart';
 import '../models/reservation_atelier.dart';
 import 'agenda_service.dart';
 import 'rappels_service.dart';
+import '../core/constants/paiement_config.dart';
 import '../data/depot_atelier.dart';
 
 export '../models/lot_atelier.dart';
@@ -215,6 +216,9 @@ class AppState extends ChangeNotifier {
     objectifs
       ..clear()
       ..addAll((jsonDecode(await depot.lireMeta('objectifs_mois') ?? '{}') as Map).cast<String, int>());
+    for (final mode in const ['wave', 'orange', 'moov']) {
+      PaiementConfig.definir(mode, await depot.lireMeta('compte_$mode') ?? '');
+    }
     notifyListeners();
   }
 
@@ -322,7 +326,15 @@ class AppState extends ChangeNotifier {
   void _persister(Future<void> Function(DepotAtelier d) action) {
     final d = _depot;
     if (d == null) return;
-    action(d).catchError((Object e) => debugPrint('Sauvegarde locale impossible : $e'));
+    Future<void> executer() async {
+      try {
+        await action(d);
+      } catch (e) {
+        debugPrint('Sauvegarde locale impossible : $e');
+      }
+    }
+
+    executer();
   }
 
   Future<void> _sauverLots() async => _depot?.sauverLots([
@@ -334,7 +346,7 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Enregistre la vente du panier, décrémente le stock et sauvegarde.
-  Vente enregistrerVente({required String mode, String telephoneClient = ''}) {
+  Vente enregistrerVente({required String mode, String telephoneClient = '', String nomClient = '', String reference = '', int? especesRecues}) {
     final now = DateTime.now();
     final vente = Vente(
       id: 'V-${now.millisecondsSinceEpoch}',
@@ -343,6 +355,10 @@ class AppState extends ChangeNotifier {
       mode: mode,
       regime: tarifRegime,
       telephoneClient: telephoneClient,
+      nomClient: nomClient,
+      numero: _prochainNumeroRecu(now.year),
+      reference: reference,
+      especesRecues: especesRecues,
       lignes: [
         for (final l in panier) LigneVente(pieceId: l.piece.id, libelle: l.piece.nom, quantite: l.quantite, prixUnitaire: l.piece.prixUnitaire),
       ],
@@ -358,6 +374,42 @@ class AppState extends ChangeNotifier {
     _persister((d) => d.enregistrerVente(vente));
     notifyListeners();
     return vente;
+  }
+
+  /// Numéros qui se suivent dans l'année : JC-2027-0001, JC-2027-0002…
+  String _prochainNumeroRecu(int annee) {
+    final prefixe = 'JC-$annee-';
+    final dernier = ventes
+        .where((v) => v.numero?.startsWith(prefixe) ?? false)
+        .map((v) => int.tryParse(v.numero!.substring(prefixe.length)) ?? 0)
+        .fold(0, (a, b) => a > b ? a : b);
+    return '$prefixe${'${dernier + 1}'.padLeft(4, '0')}';
+  }
+
+  /// Reçu ou facture qui utilise déjà cette référence (un SMS ne sert qu'une fois).
+  String? recuAvecReference(String reference) {
+    for (final v in ventes) {
+      if (v.reference == reference) return v.numeroRecu;
+    }
+    for (final r in reservations) {
+      if (r.referencePaiement.split(' / ').contains(reference)) return r.numeroFacture;
+    }
+    return null;
+  }
+
+  void confirmerPaiementVente(Vente v, String reference) {
+    v.reference = reference;
+    _persister((d) => d.sauverReferenceVente(v));
+    notifyListeners();
+  }
+
+  List<Vente> get ventesAVerifier => ventes.where((v) => v.aVerifier).toList();
+
+  /// Enregistre le compte marchand de l'atelier (Wave, Orange Money ou Moov).
+  void definirComptePaiement(String mode, String compte) {
+    PaiementConfig.definir(mode, compte);
+    _persister((d) => d.ecrireMeta('compte_$mode', compte));
+    notifyListeners();
   }
 
   List<Vente> get ventesDuJour {

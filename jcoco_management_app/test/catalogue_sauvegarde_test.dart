@@ -19,6 +19,12 @@ Future<void> versSchemaV2(Database db) async {
     await db.execute('ALTER TABLE lots DROP COLUMN ${c.split(' ').first}');
   }
   await db.execute('ALTER TABLE lots DROP COLUMN prevu');
+  for (final c in BaseLocale.colonnesVentesV6) {
+    await db.execute('ALTER TABLE ventes DROP COLUMN ${c.split(' ').first}');
+  }
+  for (final c in BaseLocale.colonnesReservationsV6) {
+    await db.execute('ALTER TABLE reservations DROP COLUMN ${c.split(' ').first}');
+  }
   await db.execute('DROP TABLE mouvements');
   await db.execute('DROP TABLE cuves');
 }

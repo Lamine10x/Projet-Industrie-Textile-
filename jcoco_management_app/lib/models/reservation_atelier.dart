@@ -167,6 +167,10 @@ class ReservationAtelier {
   int montantEncaisse;
   String? modePaiement;
 
+  /// Référence mobile money du SMS de confirmation (plusieurs séparées par « / »).
+  String referencePaiement;
+  DateTime? datePaiement;
+
   ReservationAtelier({
     required this.id,
     required this.client,
@@ -187,6 +191,8 @@ class ReservationAtelier {
     this.acompte = 0,
     this.montantEncaisse = 0,
     this.modePaiement,
+    this.referencePaiement = '',
+    this.datePaiement,
   })  : rappels = rappels ?? {Rappel.veilleAuSoir, Rappel.deuxHeuresAvant},
         materielPrepare = materielPrepare ?? {},
         supplements = supplements ?? [];
@@ -239,6 +245,7 @@ class ReservationAtelier {
   int get total => sousTotalAtelier + totalSupplements - montantRemise;
   int get dejaPaye => acompte + montantEncaisse;
   int get resteAPayer => (total - dejaPaye).clamp(0, 1 << 31);
+  bool get paiementAVerifier => datePaiement != null && modePaiement != 'Espèces' && referencePaiement.isEmpty;
   bool get estSolde => total > 0 && resteAPayer == 0;
 
   String get numeroFacture => 'FA-${debut.year}${debut.month.toString().padLeft(2, '0')}-${id.substring(id.length - 4)}';
