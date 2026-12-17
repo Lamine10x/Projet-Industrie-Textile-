@@ -3,6 +3,8 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import '../core/constants/app_colors.dart';
 import '../services/app_state.dart';
 import '../services/whatsapp_service.dart';
+import '../services/agenda_service.dart';
+import '../services/site_service.dart';
 import '../core/utils/initiales.dart';
 import 'auth_screen.dart';
 import 'paiement_mobile_sheet.dart';
@@ -11,6 +13,7 @@ import '../services/rappels_service.dart';
 import 'ateliers_clients.dart';
 import 'catalogue_formulaires.dart';
 import 'statistiques_screen.dart';
+import 'agenda_sheet.dart';
 import 'sauvegarde_sheet.dart';
 import '../tutoriels/tutoriels.dart';
 import '../tutoriels/tutoriels_screen.dart';
@@ -50,15 +53,13 @@ class _MainShellState extends State<MainShell> {
     for (final r in _state.reservations) {
       RappelsService.programmer(r);
     }
+    AgendaService.instance.demarrer();
     // Laisse passer l'animation d'ouverture avant de proposer la visite.
     Future<void>.delayed(const Duration(milliseconds: 1800), _proposerPremiereVisite);
   }
 
   // Numéro WhatsApp de la partenaire Styliste Awa K. (donnée de démonstration)
   static const String _numeroAwaK = '+225 07 00 00 00 01';
-
-  // Numéro réel de l'atelier (Achats & Réservations, page Instagram)
-  static const String _numeroAtelier = '+225 01 60 84 53 04';
 
   /// Ouvre WhatsApp vers [numero] et prévient l'utilisateur en cas d'échec.
   Future<void> _ouvrirWhatsApp(String numero, {String message = ''}) async {
@@ -248,7 +249,7 @@ class _MainShellState extends State<MainShell> {
     final maintenant = DateTime.now();
     final date = DateFormat('EEEE d MMMM', 'fr_FR').format(maintenant);
     final conseil = _conseils[maintenant.difference(DateTime(2026)).inDays.abs() % _conseils.length];
-    final vus = _state.tutosVus.length;
+    final vus = tousLesTutoriels.where((t) => _state.tutosVus.contains(t.id)).length;
     final total = tousLesTutoriels.length;
     return Container(
       padding: const EdgeInsets.all(16),
@@ -543,8 +544,6 @@ class _MainShellState extends State<MainShell> {
         return 'Atelier';
       case 3:
         return 'Ventes';
-      case 4:
-        return 'Vitrine';
       default:
         return 'J.COCO';
     }
@@ -677,9 +676,9 @@ class _MainShellState extends State<MainShell> {
       ),
 
       // CORPS MULTI-ONGETS
-      body: PileOngletsAnimee(index: _state.activeTab, children: [_buildDashboardView(), _buildStocksView(), _buildAtelierAvecSousOnglets(), _buildCaisseView(), _buildVitrineView()]),
+      body: PileOngletsAnimee(index: _state.activeTab, children: [_buildDashboardView(), _buildStocksView(), _buildAtelierAvecSousOnglets(), _buildCaisseView()]),
 
-      // BOTTOM NAVIGATION EXACTE FIGMA (5 ONGLETS)
+      // BOTTOM NAVIGATION EXACTE FIGMA (4 ONGLETS)
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: Colors.white,
@@ -697,7 +696,6 @@ class _MainShellState extends State<MainShell> {
                 _buildNavItem(1, Icons.texture, Icons.texture, 'Stocks'),
                 _buildNavItem(2, Icons.water_drop_outlined, Icons.water_drop, 'Atelier'),
                 _buildNavItem(3, Icons.handshake_outlined, Icons.handshake, 'Ventes'),
-                _buildNavItem(4, Icons.storefront_outlined, Icons.storefront, 'Vitrine'),
               ],
             ),
           ),
@@ -972,7 +970,7 @@ class _MainShellState extends State<MainShell> {
 
         const SizedBox(height: 20),
 
-        // BARRE D'ACTIONS RAPIDES TACTILE (3 BOUTONS THUMB-ZONE)
+        // BARRE D'ACTIONS RAPIDES TACTILE (2 BOUTONS THUMB-ZONE)
         const Text(
           'ACTIONS RAPIDES D’ATELIER',
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: AppColors.onSurfaceVariant),
@@ -991,12 +989,6 @@ class _MainShellState extends State<MainShell> {
               child: _buildThumbAction(Icons.point_of_sale, '+ Vente rapide', AppColors.secondary, () {
                 _state.setActiveTab(3);
               }),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _buildThumbAction(Icons.add_a_photo, '+ Vitrine', AppColors.surfaceContainerHigh, () {
-                _state.setActiveTab(4);
-              }, textColor: AppColors.primary),
             ),
           ],
         ),
@@ -1817,7 +1809,7 @@ class _MainShellState extends State<MainShell> {
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
                     ),
                     const SizedBox(height: 2),
-                    Text('${r.client} · ${r.participants} pers. · préparation ${(r.avancementPreparation * 100).round()} %', style: const TextStyle(color: AppColors.primaryFixedDim, fontSize: 12)),
+                    Text('${r.client} · ${r.participantsTexte} · préparation ${(r.avancementPreparation * 100).round()} %', style: const TextStyle(color: AppColors.primaryFixedDim, fontSize: 12)),
                   ],
                 ),
               ),
@@ -2647,9 +2639,6 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  // ==========================================
-  // VUE 5 : VITRINE & SITE WEB
-  // ==========================================
   // Photo d'une pièce en grand (avec transition Hero depuis le catalogue)
   void _afficherPhotoPiece(dynamic piece) {
     Navigator.of(context).push(
@@ -2689,189 +2678,6 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildVitrineView() {
-    return ListView(
-      scrollCacheExtent: const ScrollCacheExtent.pixels(4000),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      children: [
-        // En-tête vitrine : logo + signature + contact réel
-        ApparitionDecalee(
-          key: Reperes.vitrineEntete,
-          index: 0,
-          child: Container(
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFE3CC), Color(0xFFF8C9A8)]),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-                  child: Row(
-                    children: [
-                      const JcocoLogo(taille: 58),
-                      const SizedBox(width: 14),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'J.COCO',
-                              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF1B1B1B), letterSpacing: 1),
-                            ),
-                            Text(
-                              'ART BATIK · GRAND-BASSAM',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.secondary, letterSpacing: 1.4),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              'L’art du batik, l’âme de nos cultures',
-                              style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Color(0xFF5C3327)),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF25D366),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                          onPressed: () => _ouvrirWhatsApp(_numeroAtelier, message: 'Bonjour J.COCO !'),
-                          icon: const Icon(Icons.chat, size: 16),
-                          label: const Text('WhatsApp atelier', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(12)),
-                        child: const Text(
-                          '@atelier.batik.jcoco',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const FriseBassam(hauteur: 12),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'NOS CRÉATIONS',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
-        ),
-        const SizedBox(height: 10),
-        GridView.builder(
-          key: Reperes.vitrineGalerie,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: AppImages.galerie.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1),
-          itemBuilder: (ctx, i) => ApparitionDecalee(
-            index: i + 1,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.asset(AppImages.galerie[i], fit: BoxFit.cover),
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'VITRINE & SITE WEB J.COCO',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.6),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          key: Reperes.vitrineSite,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6)],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.public, color: AppColors.primary, size: 20),
-                      SizedBox(width: 8),
-                      Text(
-                        'www.jcoco-batik.ci',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primary),
-                      ),
-                    ],
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: AppColors.emeraldSuccess.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-                    child: const Text(
-                      'En Ligne',
-                      style: TextStyle(color: AppColors.emeraldSuccess, fontSize: 11, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Plateforme vitrine de l’atelier de Grand-Bassam présentant les créations textiles, les réservations d’ateliers d’initiation et les demandes de partenariats de mode.',
-                style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant, height: 1.4),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.secondary,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      onPressed: () {
-                        afficherNotification(context, 'Ouverture du site web J.COCO...');
-                      },
-                      icon: const Icon(Icons.open_in_new, size: 16),
-                      label: const Text('VISITER LE SITE WEB', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.surfaceContainerHigh,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    onPressed: () {
-                      afficherNotification(context, 'Lien copié dans le presse-papiers !');
-                    },
-                    icon: const Icon(Icons.share, color: AppColors.primary, size: 18),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 
@@ -2965,7 +2771,7 @@ class _MainShellState extends State<MainShell> {
                   child: const Icon(Icons.school_outlined, color: AppColors.secondary, size: 20),
                 ),
                 title: const Text('Tutoriels', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                subtitle: Text('${_state.tutosVus.length} / ${tousLesTutoriels.length} suivis · un guide par fonctionnalité', style: const TextStyle(fontSize: 12)),
+                subtitle: Text('${tousLesTutoriels.where((t) => _state.tutosVus.contains(t.id)).length} / ${tousLesTutoriels.length} suivis · un guide par fonctionnalité', style: const TextStyle(fontSize: 12)),
                 trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -3047,6 +2853,41 @@ class _MainShellState extends State<MainShell> {
                 onTap: () {
                   Navigator.pop(ctx);
                   ouvrirSauvegarde(context);
+                },
+              ),
+              if (AgendaService.disponible)
+                ListTile(
+                  leading: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(color: AppColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(10)),
+                    child: const Icon(Icons.event_available, color: AppColors.primary, size: 20),
+                  ),
+                  title: const Text('Google Agenda', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  subtitle: Text(
+                    AgendaService.instance.actif ? 'Ateliers copiés dans « ${AgendaService.instance.agenda!.nom} »' : 'Copier les ateliers dans le calendrier',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    ouvrirAgenda(context);
+                  },
+                ),
+              ListTile(
+                leading: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(color: AppColors.secondaryFixed, borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.language_rounded, color: AppColors.secondary, size: 20),
+                ),
+                title: const Text('Site de l’atelier', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                subtitle: const Text(SiteService.adresse, style: TextStyle(fontSize: 12)),
+                trailing: const Icon(Icons.open_in_new_rounded, color: AppColors.onSurfaceVariant, size: 20),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final ouvert = await SiteService.ouvrir();
+                  if (!ouvert && mounted) afficherNotification(context, 'Impossible d’ouvrir le site. Vérifiez votre navigateur.', erreur: true);
                 },
               ),
               ListTile(

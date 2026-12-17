@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:jcoco_management_app/data/base_locale.dart';
 import 'package:jcoco_management_app/data/depot_atelier.dart';
+import 'package:jcoco_management_app/models/reservation_atelier.dart';
 import 'package:jcoco_management_app/screens/statistiques_screen.dart';
 import 'package:jcoco_management_app/services/app_state.dart';
 import 'package:jcoco_management_app/services/sauvegarde_service.dart';
@@ -29,6 +30,7 @@ void main() {
             await BaseLocale.creerSchema(db);
             await db.execute('DROP TABLE pieces');
             await db.execute('DROP TABLE matieres');
+            await db.execute('ALTER TABLE reservations DROP COLUMN enfants');
             await db.execute('CREATE TABLE pieces (id TEXT PRIMARY KEY, stock INTEGER NOT NULL)');
             await db.execute('CREATE TABLE matieres (id TEXT PRIMARY KEY, quantite REAL NOT NULL)');
           },
@@ -111,6 +113,51 @@ void main() {
     expect(File(restaure.pieces.first.imageUri).readAsBytesSync(), [1, 2, 3, 4]);
     expect(restaure.ventes.single.total, 30000);
     await cible.fermer();
+  });
+
+  Map<String, Object?> ancienneResa(String id, {required int statut, int encaisse = 0}) => {
+        'id': id, 'client': 'Test', 'telephone': '', 'debut': 0, 'participants': 4, 'formule': 'peinture', 'lieu': '', 'notes': '',
+        'source': '', 'statut': statut, 'rappels': '', 'materiel_prepare': '[]', 'supplements': '[]', 'remise': 0, 'acompte': 0, 'encaisse': encaisse,
+      };
+
+  void verifierAnciennes(List<ReservationAtelier> l) {
+    final totaux = {for (final r in l) r.id: r.total};
+    expect(totaux, {'RES-1': 40000, 'RES-2': 80000, 'RES-3': 80000}, reason: 'une facture réglée garde son montant');
+    expect(l.every((r) => r.adultes == 4 && r.enfants == 0), isTrue);
+  }
+
+  test('migration v2 → v3 : participants en adultes, factures réglées inchangées', () async {
+    final chemin = p.join(tmp.path, 'v2.db');
+    final v2 = await databaseFactoryFfi.openDatabase(chemin,
+        options: OpenDatabaseOptions(
+          version: 2,
+          onCreate: (db, v) async {
+            await BaseLocale.creerSchema(db);
+            await db.execute('ALTER TABLE reservations DROP COLUMN enfants');
+          },
+        ));
+    await v2.insert('reservations', ancienneResa('RES-1', statut: 1));
+    await v2.insert('reservations', ancienneResa('RES-2', statut: 2));
+    await v2.insert('reservations', ancienneResa('RES-3', statut: 1, encaisse: 80000));
+    await v2.close();
+
+    final depot = await DepotAtelier.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
+    verifierAnciennes(await depot.chargerReservations());
+    await depot.fermer();
+  });
+
+  test('sauvegarde d’une ancienne version : mêmes règles à la restauration', () async {
+    final depot = await DepotAtelier.ouvrir(fabrique: databaseFactoryFfi, chemin: inMemoryDatabasePath);
+    final json = jsonEncode({
+      'format': SauvegardeService.format,
+      'schema': 2,
+      'tables': {
+        'reservations': [ancienneResa('RES-1', statut: 1), ancienneResa('RES-2', statut: 2), ancienneResa('RES-3', statut: 1, encaisse: 80000)],
+      },
+    });
+    await SauvegardeService.restaurerJson(depot.db, json, dossierPhotos: tmp);
+    verifierAnciennes(await depot.chargerReservations());
+    await depot.fermer();
   });
 
   test('sauvegarde : un fichier quelconque est refusé', () {

@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:intl/intl.dart';
 import '../core/constants/app_colors.dart';
 import '../models/reservation_atelier.dart';
+import '../services/agenda_service.dart';
 import '../services/app_state.dart';
 import '../services/rappels_service.dart';
 import '../tutoriels/tutoriels.dart';
@@ -303,7 +304,7 @@ class _CarteProchainAtelier extends StatelessWidget {
             const SizedBox(height: 10),
             Text(r.client, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
             const SizedBox(height: 2),
-            Text('${r.formule.nom} · ${r.participants} pers. · ${_jourLong(r.debut)} ${_heure(r.debut)}',
+            Text('${r.formule.nom} · ${r.participantsTexte} · ${_jourLong(r.debut)} ${_heure(r.debut)}',
                 style: const TextStyle(color: Color(0xFFFDE8DF), fontSize: 11.5)),
             const SizedBox(height: 12),
             Row(
@@ -390,7 +391,7 @@ class _CarteReservation extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 3),
-                      Text('${r.formule.nom} · ${r.participants} pers.', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                      Text('${r.formule.nom} · ${r.participantsTexte}', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                       const SizedBox(height: 6),
                       Row(
                         children: [
@@ -468,7 +469,8 @@ class _FormulaireReservationState extends State<_FormulaireReservation> {
   late final _acompte = TextEditingController(text: (widget.existante?.acompte ?? 0) == 0 ? '' : '${widget.existante!.acompte}');
   late DateTime _date;
   late TimeOfDay _heure;
-  late int _participants = widget.existante?.participants ?? 2;
+  late int _adultes = widget.existante?.adultes ?? 2;
+  late int _enfants = widget.existante?.enfants ?? 0;
   late FormuleAtelier _formule = widget.existante?.formule ?? CatalogueFormules.tampons;
   late String _source = widget.existante?.source ?? 'WhatsApp';
   late Set<Rappel> _rappels = {...?widget.existante?.rappels} ;
@@ -516,14 +518,15 @@ class _FormulaireReservationState extends State<_FormulaireReservation> {
           client: '',
           telephone: '',
           debut: debut,
-          participants: _participants,
+          adultes: _adultes,
           formule: _formule,
         );
     r
       ..client = _client.text.trim()
       ..telephone = _tel.text.trim()
       ..debut = debut
-      ..participants = _participants
+      ..adultes = _adultes
+      ..enfants = _enfants
       ..formule = _formule
       ..lieu = _lieu.text.trim()
       ..notes = _notes.text.trim()
@@ -542,6 +545,41 @@ class _FormulaireReservationState extends State<_FormulaireReservation> {
           : 'Atelier mis à jour',
     );
   }
+
+  int? get _prixNegocie => widget.existante?.prixParPersonneNegocie;
+  int get _total => _prixNegocie != null ? _prixNegocie! * (_adultes + _enfants) : TarifAtelier.total(adultes: _adultes, enfants: _enfants);
+
+  /// Compteur − / + ; il reste toujours au moins une personne au total.
+  Widget _compteur(IconData icone, String nom, int prix, int valeur, ValueChanged<int> changer) => Row(
+        children: [
+          iconeChamp(icone),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(nom, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
+                Text('${_fcfa(_prixNegocie ?? prix)} / pers.', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Retirer : $nom',
+            onPressed: valeur > 0 && _adultes + _enfants > 1 ? () => setState(() => changer(valeur - 1)) : null,
+            icon: const Icon(Icons.remove_circle_outline),
+            color: AppColors.secondary,
+          ),
+          SizedBox(
+            width: 30,
+            child: Text('$valeur', textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary)),
+          ),
+          IconButton(
+            tooltip: 'Ajouter : $nom',
+            onPressed: () => setState(() => changer(valeur + 1)),
+            icon: const Icon(Icons.add_circle_outline),
+            color: AppColors.secondary,
+          ),
+        ],
+      );
 
   Widget _titreSection(String t) => Padding(
         padding: const EdgeInsets.only(top: 16, bottom: 8),
@@ -614,6 +652,11 @@ class _FormulaireReservationState extends State<_FormulaireReservation> {
               ),
 
               _titreSection('FORMULE'),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text('Toutes les formules : ${TarifAtelier.dureeTexte} · ${_fcfa(TarifAtelier.adulte)} par adulte, ${_fcfa(TarifAtelier.enfant)} par enfant',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.primary)),
+              ),
               ...CatalogueFormules.toutes.map((f) {
                 final sel = f.id == _formule.id;
                 return Padding(
@@ -637,7 +680,7 @@ class _FormulaireReservationState extends State<_FormulaireReservation> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(f.nom, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppColors.primary)),
-                                Text('${f.duree.inHours} h · ${_fcfa(f.prixParPersonne)} / pers.', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                                Text(f.description, style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                               ],
                             ),
                           ),
@@ -665,27 +708,11 @@ class _FormulaireReservationState extends State<_FormulaireReservation> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE9DED5))),
-                child: Row(
+                child: Column(
                   children: [
-                    iconeChamp(Icons.groups_outlined),
-                    const Expanded(
-                      child: Text('Personnes', maxLines: 1, softWrap: false, overflow: TextOverflow.fade,
-                          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
-                    ),
-                    IconButton(
-                      onPressed: _participants > 1 ? () => setState(() => _participants--) : null,
-                      icon: const Icon(Icons.remove_circle_outline),
-                      color: AppColors.secondary,
-                    ),
-                    SizedBox(
-                      width: 30,
-                      child: Text('$_participants', textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary)),
-                    ),
-                    IconButton(
-                      onPressed: () => setState(() => _participants++),
-                      icon: const Icon(Icons.add_circle_outline),
-                      color: AppColors.secondary,
-                    ),
+                    _compteur(Icons.person_outline, 'Adultes', TarifAtelier.adulte, _adultes, (v) => _adultes = v),
+                    const Divider(height: 8, indent: 12, endIndent: 12),
+                    _compteur(Icons.child_care, 'Enfants', TarifAtelier.enfant, _enfants, (v) => _enfants = v),
                   ],
                 ),
               ),
@@ -732,7 +759,7 @@ class _FormulaireReservationState extends State<_FormulaireReservation> {
                     const Icon(Icons.calculate_outlined, color: AppColors.secondary),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text('Total estimé : ${_fcfa(_formule.prixParPersonne * _participants)} ($_participants × ${_fcfa(_formule.prixParPersonne)})',
+                      child: Text('Total estimé : ${_fcfa(_total)}\n${ReservationAtelier.decrireParticipants(_adultes, _enfants)}',
                           style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary, fontSize: 12.5)),
                     ),
                   ],
@@ -866,9 +893,15 @@ class _FicheReservationState extends State<_FicheReservation> {
                   children: [
                     _infoBlanche(Icons.event, _jourLong(r.debut)),
                     _infoBlanche(Icons.schedule, '${_heure(r.debut)} – ${_heure(r.fin)}'),
-                    _infoBlanche(Icons.groups, '${r.participants} participants'),
+                    _infoBlanche(Icons.groups, r.participantsTexte),
                     _infoBlanche(Icons.place, r.lieu),
                     _infoBlanche(Icons.input, 'Via ${r.source}'),
+                    ListenableBuilder(
+                      listenable: AgendaService.instance,
+                      builder: (context, _) => AgendaService.instance.contient(r)
+                          ? _infoBlanche(Icons.event_available, AgendaService.instance.agenda!.google ? 'Dans Google Agenda' : 'Dans le calendrier')
+                          : const SizedBox.shrink(),
+                    ),
                   ],
                 ),
               ],
@@ -1005,7 +1038,7 @@ class _FicheReservationState extends State<_FicheReservation> {
             ),
           ),
           const SizedBox(height: 6),
-          Text('Calculé pour ${r.participants} participants · ${r.formule.nom}', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+          Text('Calculé pour ${r.participantsTexte} · ${r.formule.nom}', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
           const SizedBox(height: 4),
           ...liste.map((m) {
             final ok = r.materielPrepare.contains(m);
@@ -1123,7 +1156,8 @@ class _FicheReservationState extends State<_FicheReservation> {
             ],
           ),
           const Divider(height: 20),
-          ligne('${r.formule.nom}\n${r.participants} × ${_fcfa(r.prixUnitaire)}', _fcfa(r.sousTotalAtelier)),
+          Text(r.formule.nom, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.onSurface)),
+          for (final l in r.lignesAtelier) ligne('${l.quantite} ${l.libelle} × ${_fcfa(l.prix)}', _fcfa(l.quantite * l.prix)),
           ...r.supplements.asMap().entries.map((e) => Row(
                 children: [
                   Expanded(child: ligne(e.value.libelle, _fcfa(e.value.montant))),
@@ -1309,8 +1343,10 @@ class _FicheReservationState extends State<_FicheReservation> {
       ..writeln('Client : ${r.client}')
       ..writeln('Atelier : ${r.formule.nom}')
       ..writeln('Date : ${_jourLong(r.debut)} à ${_heure(r.debut)}')
-      ..writeln()
-      ..writeln('${r.participants} × ${_fcfa(r.prixUnitaire)} = ${_fcfa(r.sousTotalAtelier)}');
+      ..writeln();
+    for (final l in r.lignesAtelier) {
+      lignes.writeln('${l.quantite} ${l.libelle} × ${_fcfa(l.prix)} = ${_fcfa(l.quantite * l.prix)}');
+    }
     for (final sup in r.supplements) {
       lignes.writeln('${sup.libelle} : ${_fcfa(sup.montant)}');
     }
@@ -1366,7 +1402,7 @@ class _FicheReservationState extends State<_FicheReservation> {
               context: context,
               builder: (d) => AlertDialog(
                 title: const Text('Supprimer cet atelier ?'),
-                content: Text('La réservation de ${r.client} et ses rappels seront supprimés.'),
+                content: Text('La réservation de ${r.client} et ses rappels seront supprimés${AgendaService.instance.contient(r) ? ', y compris dans le calendrier' : ''}.'),
                 actions: [
                   TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Garder')),
                   TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Supprimer', style: TextStyle(color: AppColors.error))),

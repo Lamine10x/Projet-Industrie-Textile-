@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// Base SQLite locale de l'atelier (hors ligne, sur le téléphone).
 ///
-/// Schéma (version 2) :
+/// Schéma (version 3) :
 /// - meta          : réglages et compteurs (clé / valeur)
 /// - pieces        : catalogue des pièces finies (nom, prix, stock, photo, seuil)
 /// - matieres      : matières premières (coton, cire, pigments…) et leur stock
@@ -15,7 +15,7 @@ class BaseLocale {
   BaseLocale._();
 
   static const String nomFichier = 'jcoco_atelier.db';
-  static const int version = 2;
+  static const int version = 3;
 
   static Future<Database> ouvrir({DatabaseFactory? fabrique, String? chemin}) async {
     final f = fabrique ?? databaseFactory;
@@ -28,6 +28,7 @@ class BaseLocale {
         onCreate: (db, v) => creerSchema(db),
         onUpgrade: (db, ancienne, nouvelle) async {
           if (ancienne < 2) await migrerVersV2(db);
+          if (ancienne < 3) await migrerVersV3(db);
         },
       ),
     );
@@ -65,6 +66,7 @@ class BaseLocale {
         telephone TEXT NOT NULL,
         debut INTEGER NOT NULL,
         participants INTEGER NOT NULL,
+        enfants INTEGER NOT NULL DEFAULT 0,
         formule TEXT NOT NULL,
         lieu TEXT NOT NULL,
         notes TEXT NOT NULL,
@@ -115,4 +117,18 @@ class BaseLocale {
     }
     await b.commit(noResult: true);
   }
+
+  /// Version 2 → 3 : les participants sont séparés en adultes et enfants
+  /// (`participants` reste le total, `enfants` en est une partie).
+  static Future<void> migrerVersV3(Database db) async {
+    await db.execute('ALTER TABLE reservations ADD COLUMN enfants INTEGER NOT NULL DEFAULT 0');
+    await conserverAnciensPrix(db);
+  }
+
+  /// Les ateliers terminés ou déjà encaissés gardent le prix de leur formule d'avant
+  /// la version 3 : une facture réglée ne doit pas changer de montant.
+  static Future<void> conserverAnciensPrix(DatabaseExecutor db) => db.execute('''
+      UPDATE reservations
+      SET prix_negocie = CASE formule WHEN 'peinture' THEN 20000 WHEN 'tiedye' THEN 12000 ELSE 15000 END
+      WHERE prix_negocie IS NULL AND (statut = 2 OR encaisse > 0)''');
 }

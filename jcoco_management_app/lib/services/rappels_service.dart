@@ -64,7 +64,7 @@ class RappelsService {
         await _plugin.zonedSchedule(
           r.idNotification(rappel),
           '🎨 $titre — ${r.client}',
-          '${r.formule.nom} · ${r.participants} pers. · Préparation ${(r.avancementPreparation * 100).round()} %',
+          '${r.formule.nom} · ${r.participantsTexte} · Préparation ${(r.avancementPreparation * 100).round()} %',
           tz.TZDateTime.from(quand, tz.local),
           const NotificationDetails(android: _canal, iOS: DarwinNotificationDetails()),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
