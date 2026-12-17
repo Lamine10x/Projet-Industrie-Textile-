@@ -122,9 +122,13 @@ Le projet comprend deux parties distinctes, étroitement liées :
 ### Suivi de l'atelier et de la production
 - **Pipeline en 5 étapes** par lot : `Prépa` → `Cirage` → `Cuves (teinture)` → `Séchage` → `Fini`.
 - Suivi des lots en cours (motif, responsable, commande associée) et passage à l'étape suivante.
-- **État des cuves** (indigo, terracotta, ocre) : en cours, en préparation, disponible.
-- **Haute saison (janvier à juin)** : objectif de production et taux de complétion.
-- Historique des recettes de teinture.
+- **Matières par lot** : le tissu est calculé selon la taille, les matières sont retirées du stock au lancement.
+- **Contrôle qualité** en finition : pièces conformes (ajoutées au stock), à reprendre (retour en cuve) ou au rebut, avec les défauts constatés.
+- **Mouvements de stock** : réceptions, lots, ventes et corrections sont datés et conservés.
+- **Cuves de teinture** : état, niveau du bain, température, date du relevé et lots en cours.
+- **Date prévue** facultative pour chaque lot ; les lots en retard sont signalés.
+- **Planning de la saison (janvier à juin)** : objectif de pièces par mois, avancement et tissu à prévoir.
+- **Notification de stock bas** dès qu'une matière ou une pièce passe sous son seuil.
 
 ### Ventes et partenaires
 - **Caisse et ventes directes** : choix de la longueur (2, 4 ou 6 yards, rouleau), de la pièce et de la quantité.
@@ -161,10 +165,10 @@ Site de présentation, modifié à la demande du client. Contenu proposé :
 ## 2.7 Choix techniques
 
 - **Application :** Flutter, Android en priorité.
-- **Données :** stockage local (SQLite ou Hive), sans serveur.
+- **Données :** stockage local SQLite (9 tables, schéma version 5), sans serveur.
 - **Notifications :** alertes de rupture locales, calculées sur le téléphone.
 - **Sécurité :** PIN et clés chiffrés dans l'espace sécurisé du téléphone (Keystore / Keychain).
-- **Sauvegarde :** export manuel des données (à prévoir, pour éviter la perte en cas de téléphone perdu ou cassé).
+- **Sauvegarde :** export et restauration de toutes les données et des photos dans un fichier, sans le code PIN.
 - **Paiements :** le mode de paiement est enregistré, sans intégration des services de mobile money.
 - **Site vitrine :** site simple, hébergé séparément (nom de domaine à définir).
 
@@ -175,7 +179,9 @@ Site de présentation, modifié à la demande du client. Contenu proposé :
 - [x] Diagrammes  (UML)
 - [x] Maqquette Figma
 - [x] Prototype de l'application Flutter (JCOCO Management APP)
-- [ ] Site vitrine
+- [x] Site vitrine
+- [x] [Documentation](Documentation/Documentation_JCOCO.docx) : guide d'utilisation, technique, tests
+- [x] [Présentation du projet](Présentation/JCOCO_Presentation_Projet.pptx)
 
 ---
 
@@ -284,6 +290,9 @@ classDiagram
         +List~PieceBatik~ pieces
         +List~MatierePremiere~ matieres
         +List~LotAtelier~ lots
+        +List~CuveTeinture~ cuves
+        +List~MouvementStock~ mouvements
+        +Map~String, int~ objectifs
         +List~ReservationAtelier~ reservations
         +List~Vente~ ventes
         +List~LignePanier~ panier
@@ -293,7 +302,10 @@ classDiagram
         +enregistrerPiece(p) void
         +enregistrerMatiere(m) void
         +enregistrerReception(m, quantite) void
-        +lancerLot(motif, artisan, metres) LotAtelier
+        +lancerLot(piece, pieces, artisan, consommations) LotAtelier
+        +planifierLot(lot, prevu) void
+        +affecterCuve(lot, cuve) void
+        +controlerLot(lot, controle, piece) void
         +validerEtape(lot) String
         +ajouterAuPanier(piece) void
         +enregistrerVente(mode, telephoneClient) Vente
@@ -330,8 +342,44 @@ classDiagram
         +String id
         +String motif
         +String artisan
-        +int metres
+        +String longueur
+        +int pieces
         +int etape
+        +String cuve
+        +DateTime prevu
+        +enRetard() bool
+        +List~ConsommationLot~ consommations
+        +List~ControleQualite~ controles
+    }
+
+    class ConsommationLot {
+        +String matiereId
+        +double quantite
+    }
+
+    class ControleQualite {
+        +DateTime date
+        +int conformes
+        +int reprises
+        +int rebuts
+        +List~String~ defauts
+    }
+
+    class CuveTeinture {
+        +String id
+        +String nom
+        +String etat
+        +int niveau
+        +int temperature
+        +DateTime releve
+    }
+
+    class MouvementStock {
+        +DateTime date
+        +String type
+        +String articleId
+        +double quantite
+        +String motif
     }
 
     class LignePanier {
@@ -432,6 +480,12 @@ classDiagram
     AppState "1" o-- "*" PieceBatik
     AppState "1" o-- "*" MatierePremiere
     AppState "1" o-- "*" LotAtelier
+    AppState "1" o-- "*" MouvementStock
+    AppState "1" o-- "*" CuveTeinture
+    LotAtelier "*" ..> "0..1" CuveTeinture : cuve
+    LotAtelier "1" *-- "*" ConsommationLot
+    LotAtelier "1" *-- "*" ControleQualite
+    LotAtelier "*" ..> "1" PieceBatik : pieceId
     AppState "1" o-- "*" ReservationAtelier
     AppState "1" o-- "*" Vente
     AppState "1" *-- "*" LignePanier : panier
@@ -591,8 +645,12 @@ sequenceDiagram
     participant E as AppState
     participant D as DepotAtelier (SQLite)
 
-    G->>AT: « + Nouveau lot » : motif, artisan, métrage
-    AT->>E: lancerLot(motif, artisan, metres)
+    G->>AT: « + Nouveau lot » : pièce et taille, nombre, matières, artisan
+    AT->>E: lancerLot(piece, pieces, artisan, consommations)
+    E->>D: Matières retirées du stock + mouvements
+    opt Stock passé sous le seuil
+        E-->>G: Notification « Stock bas »
+    end
     E->>D: sauverLots()
     E-->>AT: Lot créé à l'étape 1 (Prépa)
     loop Pour chaque étape (Cirage, Cuves, Séchage, Finition)
@@ -601,9 +659,14 @@ sequenceDiagram
         E->>D: sauverLots()
         E-->>AT: Lot passé à l'étape suivante
     end
-    G->>AT: Valide la finition
-    AT->>E: validerEtape(lot)
-    E-->>AT: Lot terminé, retiré du pipeline
+    G->>AT: « Contrôler » : conformes, à reprendre, rebut, défauts
+    AT->>E: controlerLot(lot, controle, piece)
+    E->>D: Pièces conformes ajoutées au stock + mouvement
+    alt Pièces à reprendre
+        E-->>AT: Le lot repart en cuve avec ces pièces
+    else Aucune reprise
+        E-->>AT: Lot terminé, gardé dans l'historique
+    end
 ```
 
 ### 3.4.4 Stocks & alertes anti-rupture
